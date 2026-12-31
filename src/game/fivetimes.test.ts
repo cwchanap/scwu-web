@@ -2,12 +2,14 @@
 // numbers, faster legs and SHIN-Z's cancels (art/fivetimes/game/spec.json).
 import { describe, expect, it } from 'vitest';
 import { animationFrame, script } from './animations';
+import { brChaosBattle } from './br-chaos';
 import { CHARACTERS, desperationOf, lifeOf } from './characters';
 import { commanderCard } from './commanderCutIn';
 import { fighterPose } from './matchActors';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
-import { CharacterSelect } from './select';
+import { CharacterSelect, ROSTER } from './select';
+import { Story } from './story';
 import { objects, playing } from './testing';
 
 type Side = 'fivetimes' | 'times' | 'ryuko';
@@ -140,19 +142,89 @@ describe('5-TIMES', () => {
     expect(cards.filter((c) => c === 'layer')).toHaveLength(4);
     for (const [age, image] of [
       [46, 162],
-      [96, 155],
+      [74, 155],
+      [78, 20006],
+      [95, 20003],
+      [102, 122],
       [129, 20000],
       [196, 20006],
     ]) {
       at(101 + age);
       for (const fighter of match.fighters) {
-        expect(fighter.branch).toBe(53);
+        expect(fighter.branch).toBe(18130);
         expect(fighterPose(fighter).image).toBe(image);
       }
     }
     at(351);
     expect(match.effects.some(commanderCard)).toBe(false);
     expect(match.fighters.map((f) => f.action)).toEqual(['idle', 'idle']);
+  });
+
+  it('drops into a CPU match before charging finishes, without moving the camera target', () => {
+    const match = new Match('cpu', true, 0, ['ryuko', 'fivetimes']);
+    const boss = match.fighters[1];
+    for (let tick = 0; tick < 259; tick++) {
+      match.step();
+      if (tick < 51) expect(fighterPose(boss).image).toBe(0);
+      if (tick === 87) {
+        expect(boss.branch).toBe(18130);
+        expect(fighterPose(boss)).toMatchObject({ image: 20006, dy: -128 });
+        expect(boss.y).toBe(0);
+      }
+      if (tick === 111)
+        expect(fighterPose(boss)).toMatchObject({ image: 122, dy: 7 });
+    }
+    match.step();
+    expect(boss.action).toBe('idle');
+    expect(boss.stock).toBe(4);
+  });
+
+  it.each(['saiba', 'fivetimes'] as const)(
+    'lands facing the rival in %s’s opening Story duel',
+    (who) => {
+      const story = new Story(who);
+      story.next();
+      const first = story.next();
+      if (first.kind !== 'battle') throw new Error('expected a duel');
+      // The menu leaves a nonzero mode in global 3. This plays the
+      // behind-panel movement that a direct Story constructor skips.
+      const globals = Object.assign(Array<number>(64).fill(0), { 3: 40 });
+      const match = Match.story(who, first.battle, 3, undefined, globals);
+      const [one, two] = match.fighters;
+      const boss = one.who === 'fivetimes' ? one : two;
+      while (match.roundTicks < 238) match.step();
+      expect(fighterPose(boss).image).toBe(20000);
+      expect(one.x).toBeLessThan(two.x);
+      expect([one.facing, two.facing]).toEqual([1, -1]);
+    },
+  );
+
+  it('gives a B.R. reinforcement the stage entrance without a card or a guest', () => {
+    const battle = structuredClone(brChaosBattle('ryuko', 7));
+    battle.slots[1]!.player = ROSTER.indexOf('fivetimes');
+    const globals = Object.assign(Array<number>(64).fill(0), {
+      1: 100,
+      2: 100,
+      3: 10,
+      4: 50,
+      10: 10000,
+    });
+    const match = Match.story('ryuko', battle, 0, undefined, globals, true);
+    const [, first, boss] = match.fighters;
+    for (let tick = 0; tick < 20; tick++) match.step();
+    expect(boss.present).toBe(false);
+    first.hp = 1;
+    const poses = new Set<number>();
+    for (let tick = 0; tick < 380; tick++) {
+      match.step();
+      expect(match.effects.some(commanderCard)).toBe(false);
+      if (!boss.present || !boss.opening) continue;
+      if (boss.branch !== 18130) expect(fighterPose(boss).image).toBe(0);
+      else poses.add(fighterPose(boss).image);
+    }
+    for (const image of [162, 122, 20000, 20006])
+      expect(poses.has(image)).toBe(true);
+    expect(boss.action).toBe('idle');
   });
 
   it('walks and runs 1.3 times as fast as 3-TIMES', () => {

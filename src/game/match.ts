@@ -5169,7 +5169,17 @@ export class Match {
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
     const view = this.view();
     const aim = this.aim();
-    stageWalls = Boolean(this.battle && !(this.battle.letterings & 4));
+    // The Commander and SAIBA each step 430 pixels in from a stage wall.
+    // Clamping that setup to the viewport makes them pass each other
+    // behind the panels and salute with their backs to one another.
+    const commanderDuel =
+      this.battle &&
+      this.fighters.length === 2 &&
+      this.fighters.some((f) => f.who === 'fivetimes' && f.opening) &&
+      this.fighters.some((f) => f.who === 'saiba');
+    stageWalls = Boolean(
+      this.battle && (!(this.battle.letterings & 4) || commanderDuel),
+    );
     // Authored (HPA-1236): while a seat plays its opening under the camera's
     // walls (the Vs. modes), the camera keeps to the middle 1280 of a wider
     // stage, so a VS round on Z Carrier Deck opens as a 1280 stage's does,

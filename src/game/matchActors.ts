@@ -366,11 +366,31 @@ export function fighterPlacement(
   };
 }
 
+// The Commander brakes above the stage while his armour assembles, then
+// drops axe-first. Only the drawing moves so the camera and incoming seat
+// keep their opening positions throughout the non-interactive descent.
+export function commanderHeight(t: number) {
+  if (t < 30) return 128 + 312 * (1 - t / 30) ** 3;
+  if (t < 60) return 128 * (1 - (Math.max(0, t - 38) / 22) ** 2);
+  return 0;
+}
+
 // The display a fighter shows.
 export function fighterPose(f: Fighter): Pose {
   // Op 0x07 replaces a held player's display, whatever its action: Giant's
   // counter hit holds a vanished victim (PC 4334).
   if (f.held?.pose) return heldFrame(f.held.pose, f.held.flags, f.who);
+  if (f.who === 'fivetimes' && f.opening && f.branch) {
+    if (f.branch === 18130 && f.age < 60) {
+      const pose = animationFrame(f.branch, f.age, f.who);
+      return { ...pose, dy: pose.dy - Math.round(commanderHeight(f.age)) };
+    }
+    // The VS panels normally conceal these setup frames. B.R. omits
+    // the panels, so keep the landing spot empty on both routes.
+    const setup = parseInt(String(f.branch), 10);
+    if (setup >= 44 && setup <= 53 && f.age < 100)
+      return animationFrame(44, 0, f.who);
+  }
   // A rolled branch that jumps on draws its reaction's clip past its own
   // displays: ANMC P's Chuck Twis + 12 enters his spin (132, PC 1722).
   if (

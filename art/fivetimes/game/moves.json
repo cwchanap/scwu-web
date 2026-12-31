@@ -1474,17 +1474,35 @@
       ]
     },
     "53": {
-      "name": "Commander entrance: assemble the armour, take command and draw the axe",
+      "name": "Commander entrance behind the VS panels",
+      "frames": [{ "image": 113, "dx": 0, "dy": 12, "ticks": 43, "body": [] }],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 64,
+          "compare": 1,
+          "value": 0,
+          "action": 65
+        },
+        { "t": 0, "op": "color", "mode": 4, "fade": 32 },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "life", "target": 18130, "below": false }
+      ]
+    },
+    "18130": {
+      "name": "Five-star descent, landing and axe salute",
       "frames": [
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 46, "body": [] },
-        { "image": 162, "dx": -6, "dy": 6, "ticks": 12, "body": [] },
-        { "image": 161, "dx": -7, "dy": 5, "ticks": 8, "body": [] },
-        { "image": 160, "dx": -8, "dy": 6, "ticks": 7, "body": [] },
-        { "image": 159, "dx": -8, "dy": 4, "ticks": 6, "body": [] },
-        { "image": 158, "dx": -7, "dy": 3, "ticks": 6, "body": [] },
-        { "image": 157, "dx": -6, "dy": 1, "ticks": 6, "body": [] },
-        { "image": 156, "dx": -4, "dy": 2, "ticks": 5, "body": [] },
-        { "image": 155, "dx": 0, "dy": 0, "ticks": 6, "body": [] },
+        { "image": 162, "dx": -6, "dy": 6, "ticks": 6, "body": [] },
+        { "image": 161, "dx": -7, "dy": 5, "ticks": 5, "body": [] },
+        { "image": 160, "dx": -8, "dy": 6, "ticks": 5, "body": [] },
+        { "image": 159, "dx": -8, "dy": 4, "ticks": 4, "body": [] },
+        { "image": 158, "dx": -7, "dy": 3, "ticks": 4, "body": [] },
+        { "image": 157, "dx": -6, "dy": 1, "ticks": 4, "body": [] },
+        { "image": 156, "dx": -4, "dy": 2, "ticks": 4, "body": [] },
+        { "image": 155, "dx": 0, "dy": 0, "ticks": 4, "body": [] },
+        { "draw": "comet-finish", "ticks": 17, "body": [] },
+        { "draw": "two-cut", "ticks": 7, "body": [] },
         { "image": 122, "dx": 0, "dy": 7, "ticks": 10, "body": [] },
         { "image": 118, "dx": 0, "dy": 7, "ticks": 8, "body": [] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 9, "body": [] },
@@ -1496,28 +1514,18 @@
         { "image": 115, "dx": -1, "dy": 12, "ticks": 8, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "color", "mode": 2, "r": 8, "g": -12, "b": 3 },
+        { "t": 0, "op": "sound", "index": 51, "gain": 0.5 },
+        { "t": 30, "op": "color", "mode": 0 },
+        { "t": 60, "op": "sound", "index": 56, "gain": 0.55 },
         {
-          "t": 0,
-          "op": "test",
-          "selector": 64,
-          "compare": 1,
-          "value": 0,
-          "action": 65
-        },
-        { "t": 0, "op": "color", "mode": 4, "fade": 32 },
-        { "t": 46, "op": "color", "mode": 2, "r": 8, "g": -12, "b": 3 },
-        { "t": 46, "op": "sound", "index": 51, "gain": 0.5 },
-        { "t": 85, "op": "color", "mode": 0 },
-        { "t": 102, "op": "sound", "index": 56, "gain": 0.55 },
-        {
-          "t": 102,
+          "t": 60,
           "op": "screen",
           "y": { "type": 4, "amplitude": 5, "frames": 9 }
         },
-        { "t": 129, "op": "sound", "index": 30, "gain": 0.54, "voice": true },
-        { "t": 174, "op": "sound", "index": 50, "gain": 0.45 },
-        { "t": 190, "op": "sound", "index": 58, "gain": 0.55 },
-        { "t": 249, "op": "variable", "index": 2 }
+        { "t": 87, "op": "sound", "index": 30, "gain": 0.54, "voice": true },
+        { "t": 132, "op": "sound", "index": 50, "gain": 0.45 },
+        { "t": 148, "op": "sound", "index": 58, "gain": 0.55 }
       ]
     }
   }
