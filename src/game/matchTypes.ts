@@ -101,6 +101,8 @@ export interface Fighter {
   struck: number;
   // Damage decay counts each contact once, even when it displays several hits.
   contactsTaken: number;
+  // The active recoil keeps its chain index until the next reaction starts.
+  recoilIndex: number;
   // Consecutive rapid reactions, independent of preceding punches or kicks.
   rapidHits: number;
   hits: number;
