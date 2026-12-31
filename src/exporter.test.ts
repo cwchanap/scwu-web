@@ -5219,16 +5219,19 @@ describe("5-TIMES's authored export", () => {
         ],
         '226',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
-        // crescent COMET RISE casts, in every timeline of it with a box.
+        // crescent COMET RISE casts, including its fading tail.
         '221',
         '233',
         '230',
-        ...[8, 14, 20].map((o) => `230+${o}`),
+        ...[8, 14, 20, 27].map((o) => `230+${o}`),
         // NO SUPER holds the final pose longer after a failed cancel.
         '235',
         // FIRE's crescent, in every timeline of it that moves.
         '227',
         ...[16, 24, 32, 40, 48, 56, 65, 73, 81, 89, 97].map((o) => `227+${o}`),
+        // FIRE's dimmed hit and guard flashes.
+        '228',
+        '228+2',
         '327',
       ].sort(),
     );

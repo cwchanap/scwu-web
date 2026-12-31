@@ -201,7 +201,7 @@
       "name": "RED WAKE on a hit: the swing runs out, and a super may cancel it",
       "frames": [
         { "image": 128, "dx": 60, "dy": 2, "ticks": 12, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 19, "body": ["stand"] }
       ],
       "events": [{ "t": 0, "op": "window", "mode": 2, "min": 40, "max": 50 }]
     },
@@ -1344,8 +1344,18 @@
       "events": [
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 2 },
+        { "t": 1, "op": "spawn", "flags": 5, "action": 18113 },
         { "t": 5, "op": "command", "action": 6, "window": 20, "steps": [8203] }
       ]
+    },
+    "18113": {
+      "name": "SKY CLEAVER: the rising arc stays at the launch point during a chase",
+      "freeze": "hold",
+      "placed": true,
+      "frames": [
+        { "image": 152, "dx": 75, "dy": 210, "ticks": 17, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "color", "mode": 2, "fade": 24 }]
     },
     "18112": {
       "name": "FIVE-POINT COMET: the finishing blast around the commander",

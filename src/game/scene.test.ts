@@ -675,6 +675,38 @@ describe('5-TIMES skill effects', () => {
     },
   );
 
+  it('fades the SKY CLEAVER crescent through the high jump and air G', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five, target] = match.fighters;
+    target.x = five.x + 150;
+    const arc = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+    const edge = vi.spyOn(arc, 'lineTo');
+    const shade = vi.spyOn(scene.add, 'rectangle');
+    let previous = 1;
+    for (let t = 0; t <= 61; t++) {
+      match.step({ hitUp: t === 0, jump: t === 30, punch: t === 54 }, {});
+      if (t === 48) expect(five.branch).toBe(6);
+      if (t === 55) expect(five.branch).toBe(214);
+      if (t < 42) continue;
+      edge.mockClear();
+      fx.draw(
+        match,
+        match.effects.map(() =>
+          scene.add.image(0, 0, 'original').setVisible(true),
+        ),
+      );
+      const alpha = shade.mock.results[0].value.alpha;
+      expect(edge.mock.calls.length > 0, `tick ${t}`).toBe(t < 61);
+      expect(alpha).toBeLessThan(previous);
+      previous = alpha;
+    }
+    expect(previous).toBe(0);
+  });
+
   it('dims stacked SB flashes and sparks without dimming a PIN 5 explosion', () => {
     const { scene, view, artIn } = boot();
     artIn();

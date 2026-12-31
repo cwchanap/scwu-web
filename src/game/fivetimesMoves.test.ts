@@ -327,6 +327,28 @@ describe('5-TIMES: five strikes per complete attack', () => {
     },
   );
 
+  it.each([
+    ['axe', 200, [227, 228]],
+    ['drill', 160, [230]],
+  ] as const)(
+    'keeps the additive %s volley and its trails dim on contact',
+    (key, gap, clips) => {
+      const { match, two } = fight(1, gap);
+      const seen = new Set<number>();
+      for (let t = 0; t < 100; t++) {
+        match.step({ [key]: t === 0 }, {});
+        for (const e of match.effects) {
+          if (e.age < 0 || !clips.some((clip) => clip === e.clip)) continue;
+          seen.add(Number(e.clip));
+          expect(e.color.fade).toBeGreaterThanOrEqual(16);
+          if (e.trail) expect(e.trail.spec.fade).toBeGreaterThanOrEqual(16);
+        }
+      }
+      expect([...seen]).toEqual(clips);
+      expect(two.maxHp - two.hp).toBe(100);
+    },
+  );
+
   it('lets individual grenades miss at the end of the arc', () => {
     const { match, two } = fight(1, 495);
     match.step({ kick: true }, {});
@@ -1195,6 +1217,35 @@ describe('5-TIMES: no way round again', () => {
       expect(blocked).toBe(true);
     }
   });
+
+  it.each(DIRS)(
+    'lets a cornered Ryuko guard G after H → G → RED WAKE, facing %s',
+    (_, dir) => {
+      // Cancel after four swings or buffer just after the fifth.
+      for (const [cancel, damage] of [
+        [45, 185],
+        [52, 200],
+      ]) {
+        const { match, one, two } = cornered(dir, 130);
+        one.stock = one.power = 0;
+        match.step({ kick: true }, {});
+        let blocked = false;
+        for (let t = 1; t < 250; t++) {
+          const input =
+            one.branch === 208 && one.age === cancel - 1
+              ? { iori: true }
+              : { punch: t % 2 === 0 };
+          match.step(input, { guard: two.hp < two.maxHp });
+          if (blocks.has(two.action)) {
+            blocked = one.branch === 208;
+            break;
+          }
+        }
+        expect(two.maxHp - two.hp).toBe(damage);
+        expect(blocked).toBe(true);
+      }
+    },
+  );
 
   // COMET RISE's crescent launches, and against a wall the victim comes down
   // within reach of another. The key is mashed through the recovery, so a
