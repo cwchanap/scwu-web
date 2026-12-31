@@ -1072,9 +1072,9 @@ def phase_swaps(who, swaps, name):
 def check_stats(who, spec):
     """The optional desperation share of spec.json `stats.scale` (the percent of each low-life loss the fighter still
     takes), a whole number from 1 to 100 when present. JSON true is a Python int, but no share."""
-    scale = spec.get("stats", {}).get("scale")
-    if scale is not None and (type(scale) is not int or not 1 <= scale <= 100):
-        sys.exit(f"{who}'s stats.scale is {scale!r}, not a whole number from 1 to 100; refusing to export.")
+    stats = spec.get("stats", {})
+    if "scale" in stats and (type(stats["scale"]) is not int or not 1 <= stats["scale"] <= 100):
+        sys.exit(f"{who}'s stats.scale is {stats['scale']!r}, not a whole number from 1 to 100; refusing to export.")
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
