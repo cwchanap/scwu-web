@@ -123,7 +123,7 @@ const text: GuideText = {
     'every skill and super': '所有必殺技和超必殺技',
     '30% life or less': '體力30%以下',
     'a learned move': '已記住的招式',
-    'every super': '每次超必殺技',
+    'FLASHBACK and every super': '記憶閃回和所有超必殺技',
     'at 30% life': '血量剩 30% 時',
     '<kbd>K</kbd> or <span class="motion">↘</span><kbd>G</kbd>':
       '<kbd>K</kbd> 或 <span class="motion">↘</span><kbd>G</kbd>',
@@ -2677,7 +2677,7 @@ const text: GuideText = {
           },
           'FULL RECALL': {
             name: '完全回想',
-            desc: '血量須高於 30%。接下來 5 秒，只要在地面且能自由行動，就能反擊打擊技，包括長距離突刺，也能斬掉飛行道具。投技仍會命中。期間無法防禦、架起槍陣壁或發動其他超必殺技。每次反擊打擊技造成 45 傷害。最後使出的清算從 150 傷害起算，每次反擊加 50，最高 400。再次輸入指令可提早使出。時間到時若對手倒地，會等對手起身再出招。爆裂會取消清算。',
+            desc: '血量須高於 30%。接下來 5 秒，只要在地面且能自由行動，就能反擊打擊技，包括長距離突刺，也能斬掉飛行道具。投技仍會命中。期間無法防禦，也無法使用槍陣壁、記憶閃回或其他超必殺技。每次反擊打擊技造成 45 傷害。最後使出的清算從 150 傷害起算，每次反擊加 50，最高 400。再次輸入指令可提早使出。時間到時若對手倒地，會等對手起身再出招。爆裂會取消清算。',
           },
           'BLASTER VOLTEKKA': {
             name: 'BLASTER 伏特光砲',
@@ -2770,7 +2770,7 @@ const text: GuideText = {
           },
           ADVENT: {
             name: 'ADVENT',
-            desc: '順風飛離畫面，再從另一端持劍俯衝。光柱會標出落點。',
+            desc: '順風飛離畫面時，翅膀擊中對手造成12點傷害。再從畫面另一端持劍俯衝，造成26點傷害。光柱會標出落點。',
           },
           OVERSHADOW: {
             name: 'OVERSHADOW',
