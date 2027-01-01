@@ -2994,6 +2994,7 @@ describe("DELTA's authored export", () => {
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
+            'def clear_parry(mv): mv["17065"]["events"] = [{"t": 0, "op": "box"}]',
             'def parry_empty(m): m["parry"]["ticks"] = 0',
             'def parry_late(m): m["parry"]["strike"] = m["riposte"]',
             'def r_lacks(m): del m["recall"]["bonus"]',
@@ -3003,7 +3004,7 @@ describe("DELTA's authored export", () => {
             'def r_swap(m): m["recall"]["swap"] = "no-such-swap"',
             'def r_glow(m): m["recall"]["glow"] = dict(mode=0, r=10)',
             'def r_none(m): del m["recall"]',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), parry_empty=run(parry_empty), parry_late=run(parry_late), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), parry_clear=run(change_moves=clear_parry), parry_empty=run(parry_empty), parry_late=run(parry_late), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -3027,6 +3028,7 @@ describe("DELTA's authored export", () => {
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");
       expect(refused.box).toContain('has no box');
+      expect(refused.parry_clear).toContain('immediate hit box');
       expect(refused.parry_empty).toContain('positive integers');
       expect(refused.parry_late).toContain('immediate hit box');
       // The full recall (HPA-1010) is optional, and checked when there.

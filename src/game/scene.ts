@@ -2,16 +2,20 @@ import Phaser from 'phaser';
 import { fitSaibaHead } from './saibaSprite';
 import { drawSaibaExpression } from './saibaExpression';
 import { commanderCard, drawCommanderCard } from './commanderCutIn';
-import { deltaImages, inCrashFlight, skyBreakPose } from './saibaDeltaEffects';
+import {
+  deltaAccent,
+  deltaCountShift,
+  fadeVoltekka,
+  deltaImages,
+  inCrashFlight,
+  skyBreakPose,
+} from './deltaEffects';
 import { BattleMix, type VoiceFocus } from './battleMix';
 import { HeavenPiercer, piercerSink } from './heavenPiercer';
 import {
   loadSkillEffects,
   SkillEffects,
   SKILL_SHEET,
-  deltaAccent,
-  deltaCountShift,
-  fadeVoltekka,
   olderCount,
 } from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';

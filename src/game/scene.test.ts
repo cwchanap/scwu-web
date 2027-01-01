@@ -21,7 +21,7 @@ import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { WIND_OFF } from './wind';
-import { type SkillEffects, deltaAccent, olderCount } from './skillEffects';
+import { type SkillEffects, olderCount } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import type { InputStream } from './input';
@@ -79,7 +79,12 @@ vi.mock('phaser', async () => ({
 }));
 
 import phaserStub from './phaserStub';
-import { deltaImages, inCrashFlight, skyBreakPose } from './saibaDeltaEffects';
+import {
+  deltaAccent,
+  deltaImages,
+  inCrashFlight,
+  skyBreakPose,
+} from './deltaEffects';
 import { recallBegin } from './rules/memory';
 import { TrainingScene } from './scene';
 
@@ -481,7 +486,7 @@ describe('SAIBA and DELTA skills', () => {
     Object.assign(f, { action: 'hitHeavy', age: 2 });
     const shards = draw().strokes;
     expect(shards.length).toBeGreaterThan(0);
-    expect(shards.every(([x]) => x < f.x)).toBe(true);
+    expect(shards.every(([x]) => x < f.x / ART_SCALE)).toBe(true);
     f.action = 'hitRapid';
     expect(draw().strokes).toHaveLength(0);
   });
@@ -987,8 +992,9 @@ describe('DELTA visual feedback', () => {
     const f = match.fighters[0];
     while (match.roundTicks < 133) match.step({}, {});
     fx.draw(match, []);
-    expect(rings.mock.calls[0].slice(0, 2)).toEqual([f.x, GROUND]);
-    expect(lines.depth).toBeLessThan(depthOf(15, 0));
+    expect(lines).toMatchObject({ x: 0, y: GROUND, scale: ART_SCALE });
+    expect(rings.mock.calls[0].slice(0, 2)).toEqual([f.x / ART_SCALE, 0]);
+    expect(lines.depth).toBe(depthOf(14, 1));
     while (match.roundTicks < 250) match.step({}, {});
     fx.draw(match, []);
     expect(clear).toHaveBeenCalledOnce();

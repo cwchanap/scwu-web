@@ -829,7 +829,7 @@ def memory_data(who, spec, scripts, folder):
                 or any(type(n) is not int or n < 1 for n in parry.values())):
             sys.exit(f"{who}'s memory {name} needs positive integers for stance, ticks and strike; refusing to export.")
         strike = scripts.get(str(parry["strike"]), {})
-        if name == "parry" and not any(e["op"] == "box" and e["w"] and e["t"] == 0 for e in strike.get("events", [])):
+        if name == "parry" and not any(e["op"] == "box" and e["t"] == 0 and e.get("w") for e in strike.get("events", [])):
             sys.exit(f"{who}'s parry needs a strike with an immediate hit box; refusing to export.")
         if name == "stockParry" and not any(e["op"] == "apply" and e["t"] == 0 for e in strike.get("events", [])):
             sys.exit(f"{who}'s stockParry needs a strike that seizes the attacker immediately; refusing to export.")
