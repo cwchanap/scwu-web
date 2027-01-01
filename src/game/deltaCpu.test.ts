@@ -357,8 +357,8 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
   return matches.get(key)!;
 };
 // RYUKO draws out the calm chains and SAIBA presses him into BLASTER.
-// DORA draws out PAYBACK and ASTROMAN draws out a BLASTER ECHO.
-// Against REAR the calm CPU catches strikes with both counters and plays ECHO.
+// SAIBA also draws out PAYBACK. REAR triggers CROSS GUARD and GON
+// triggers SKY BREAK, so the sample includes both counterattacks.
 // FLASHBACK has its own tests with and without a learned shard.
 const opponents = [
   ['ryuko', 1],
@@ -366,6 +366,7 @@ const opponents = [
   ['dora', 2],
   ['astroman', 1],
   ['rear', 1],
+  ['gon', 1],
 ] as const;
 let sampled: Played[] | undefined;
 const sample = () =>
