@@ -277,7 +277,10 @@ describe('DELTA in a crowd', () => {
       let swapped = 0;
       run(match, 9, (t) => {
         if (delta.present && ++seated > 100) brink(delta);
-        if (who === 'delta' && t >= 600) brink(one);
+        // Boss SAIBA opens with a 168-damage CYFLASH. From half life
+        // it cracks the player instead of knocking him out at 166 HP.
+        if (who === 'delta' && t === 600)
+          one.hp = Math.min(one.hp, one.maxHp / 2);
         if (match.cpus[seat]!.entries === BLASTER) swapped++;
       });
       expect(swapped).toBeGreaterThan(CRACKED);
