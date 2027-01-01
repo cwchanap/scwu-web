@@ -357,14 +357,15 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
   return matches.get(key)!;
 };
 // RYUKO draws out the calm chains and SAIBA presses him into BLASTER.
-// SAIBA draws out FLASHBACK and ECHO in BLASTER on seed 1 and PAYBACK on seed 2.
-// REAR triggers CROSS GUARD and GON
-// triggers SKY BREAK, so the sample includes both counterattacks.
+// SAIBA draws out PAYBACK. 5-TIMES gives DELTA time to play ECHO and
+// FLASHBACK in BLASTER even when SAIBA's stronger supers end a round early.
+// REAR triggers CROSS GUARD and GON triggers SKY BREAK.
 // FLASHBACK has its own tests with and without a learned shard.
 const opponents = [
   ['ryuko', 1],
   ['saiba', 1],
   ['saiba', 2],
+  ['fivetimes', 1],
   ['dora', 2],
   ['astroman', 1],
   ['rear', 1],
