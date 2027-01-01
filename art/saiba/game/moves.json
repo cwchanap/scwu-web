@@ -1014,6 +1014,16 @@
           "add": -1,
           "refuse": true
         },
+        { "t": 0, "op": "sound", "index": 22 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 371,
+          "x": 0,
+          "y": -118,
+          "z": 16
+        },
         {
           "t": 49,
           "op": "spawn",
@@ -1040,6 +1050,16 @@
           "min": 0,
           "add": -1,
           "refuse": true
+        },
+        { "t": 0, "op": "sound", "index": 22 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 371,
+          "x": 0,
+          "y": -118,
+          "z": 16
         },
         {
           "t": 0,
@@ -1141,6 +1161,16 @@
           "add": -2,
           "refuse": true
         },
+        { "t": 0, "op": "sound", "index": 22 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 371,
+          "x": 0,
+          "y": -118,
+          "z": 16
+        },
         { "t": 0, "op": "spawn", "action": 19130, "x": 0, "y": -2, "flags": 4 },
         {
           "t": 60,
@@ -1197,6 +1227,16 @@
           "add": -3,
           "refuse": true
         },
+        { "t": 0, "op": "sound", "index": 22 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 374,
+          "x": 0,
+          "y": -118,
+          "z": 16
+        },
         {
           "t": 74,
           "op": "spawn",
@@ -1231,6 +1271,16 @@
           "min": 2,
           "add": -3,
           "refuse": true
+        },
+        { "t": 0, "op": "sound", "index": 22 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 374,
+          "x": 0,
+          "y": -118,
+          "z": 16
         },
         { "t": 12, "op": "handler", "action": 19051, "slot": 2 },
         { "t": 12, "op": "responses", "ids": [30, 30, 30, 30, 30, 30] },

@@ -543,17 +543,17 @@ Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK �
 - No refusal move: a command that cannot start is refused by the `veto` events its move opens with (`match.ts`, `command`): VOLTEKKA and
   FLASHBACK while a recall runs (variable 100 above 0), FLASHBACK with no learned shard (99 below 1), FULL RECALL when it does nothing
   (101 below 1: out of time, at or below its life mark), LANCE WALL while a recall runs or in BLASTER. A refused command enters nothing.
-- 17110 VOLTEKKA fires on tick 0 for one stock. The five guardable boxes at 0, 6, 12, 18 and 24 span x 0–728 and deal 26 each or 10 through guard. The beam ends on tick 30. The fighter clock keeps the beam attached to the chest crystal even through a first-tick block that pauses the spawned flare, tiles and tip (17111–17113) before their first frame. The firing pose protects him through tick 44. The plates then close over 40 vulnerable ticks.
+- 17110 VOLTEKKA fires on tick 0 for one stock. The 15 guardable pulses span x 0–728 and fire every two ticks from 0 through 28 for 10 each or 4 through guard. The beam ends on tick 30. The fighter clock keeps the beam attached to the chest crystal even through a first-tick block that pauses the spawned flare, tiles and tip (17111–17113) before their first frame. The firing pose protects him through tick 44. The plates then close over 40 vulnerable ticks.
 - 17120 FLASHBACK spends learned shards and no stock. After the flash and 40 ticks of preparation, each learned shard adds a cut for 50 damage or 20 through guard. Each cut turns to the target, shows the shard name and dashes through. 17121 ends the move after one or two cuts. Three cuts is the limit.
-- 17180 SKY BREAK (entry 10, →↓→H) spends one stock and burns held shards. Delta crouches, spins the lance, plants it and raises the tip. The stance catches a melee strike on ticks 0–59 and recovers for 32 ticks on a miss. A catch enters 17181, a 500-tick invulnerable hold. The thrust, launch and three passes take 10 each on ticks 24, 70, 157, 207 and 257. The dive releases the attacker for 40 on tick 422.
+- 17180 SKY BREAK (entry 10, →↓→H) spends one stock and burns held shards. Delta crouches, spins the lance, plants it and raises the tip. The stance catches a melee strike on ticks 0–59 and recovers for 32 ticks on a miss. A catch enters 17181, a 500-tick invulnerable hold. The thrust, launch, three passes, two crystal strikes and final dive deal 20 each on ticks 24, 70, 157, 207, 257, 300, 342 and 422.
 - 17064 CROSS GUARD (entry 7, →↓←H) needs no stock or shards. He crouches, splits his lance and crosses the blades at his grip. `memory.parry` names the stance, its 24 active ticks and the immediate 45-damage answer (17065). Only the caught attacker takes the hit on tick 0. He thrusts with both halves, opens his arms and snaps the lance together. The afterimage holds the crossed pose during hit-stop. The contact spark drives both curved cuts, so their intersection follows the actual hit at either facing. FULL RECALL uses the same answer for melee strikes beyond RIPOSTE’s reach. When time expires during a knockdown, automatic PAYBACK waits for the opponent to rise.
 - 17130 FULL RECALL: `recall-1` 20 ticks and `recall-2` 30 with no body box (invulnerable); the donor's super flash (`spawn` 374 and the
-  two freezes), then `recall` start 1 at tick 49. 17140 PAYBACK: `payback-1` 40 ticks with no body box (the shards flash), `payback-2`
+  two freezes), then `recall` start 1 at tick 49. 17140 PAYBACK deals 150 plus 50 per counter, up to 400. It opens with `payback-1` 40 ticks with no body box (the shards flash), `payback-2`
   the dash 18, `payback-4` the open pose 80 (0.8 s); 17141 the tail after a hit (`payback-3`, 25) and 17142 the skid after a guard (`payback-4`, 80);
   17143 the trail object (`trail-1` to `-3`, two loops, 6 frames of 3 ticks = 18: the dash's own ticks, 40 to 58, so it is gone as `payback-2` is, and not behind him as he skids to a stop in `payback-4`).
 
-`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 165, `payback` 17140, `flash` 40, `bonus` 25,
-`max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
+`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 165, `payback` 17140, `flash` 40, `bonus` 50,
+`max` 5, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
 kept as data; the rule they use is `src/game/rules/memory.ts`.
 
 ### The crack, BLASTER and BLASTER VOLTEKKA (`moves.json` and `spec.json`, HPA-1010 part 2)
@@ -572,8 +572,8 @@ BLASTER VOLTEKKA (↓←↓→G).
   in the air is skipped (kind 0x20), so for them the move plays out the same `burst` frame (40 ticks) and nobody is dazed.
 - 17155 the aura (`aura-1` to `-4`, 6 ticks each, loops, behind his feet).
 - 17160 BLASTER VOLTEKKA: `bv-1` 40 ticks and `bv-2` 80 rising (no body: he cannot be hit), then ten 13-tick frames (`bv-3`, `bv-4`),
-  each one hit of 26 (two boxes, one each side of him, 281 half wide, from 97 source px out to 659: his feet are the safe place), the
-  rays object 17161 (`rays-1`, `rays-2`, 5 ticks each, loops) at tick 120 and a jump at 249 to 17162, the landing (`bv-1` 10 ticks and
+  each with three hits of 10 (two boxes, one each side of him, 281 half wide, from 97 source px out to 659: his feet are the safe place), the
+  rays object 17161 (`rays-1`, `rays-2`, 5 ticks each, loops) at tick 170 and a jump at 299 to 17162, the landing (`bv-1` 10 ticks and
   `bv-5` 80 with his body: open for 0.8 s). The move opens with a `veto` outside BLASTER (the variable 38) and the stock test (fewer than
   three stocks: the donor's 251, as the cast's supers).
   With the 50-tick super flash, 17161 appears at tick 170. The renderer sweeps the rays from each pose’s chest crystal to the screen edges, leaving the gap under him clear. Each hit briefly lights a line to its contact point.

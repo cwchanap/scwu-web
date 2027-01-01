@@ -404,6 +404,7 @@ export const ja: Dictionary = {
     },
     stock: '{count} ストック',
     stocks: '{count} ストック',
+    damage: 'ダメージ',
     halfStock: '½ ストック',
     halfStockLabel: '半ストック',
     stockOf: '{cap} ストック中 {cost} ストック',

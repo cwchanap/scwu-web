@@ -58,7 +58,7 @@ for (const who of ['saiba', 'delta'] as const) {
       expect(poses).toEqual([52, 47]);
     });
 
-    it('gives each VOLTEKKA pulse one recoil and the fifth hit one sweep', () => {
+    it('gives each VOLTEKKA pulse one recoil and the final hit one sweep', () => {
       const { match, a, b } = duel(who, 'delta');
       a.stock = 1;
       const hp = b.hp;
@@ -72,9 +72,11 @@ for (const who of ['saiba', 'delta'] as const) {
         }
         if (b.action === 'sweep') break;
       }
-      expect(pulses).toEqual([1, -1, 1, -1]);
+      expect(pulses).toEqual(
+        Array.from({ length: 14 }, (_, i) => (i % 2 ? -1 : 1)),
+      );
       expect(b.action).toBe('sweep');
-      expect(hp - b.hp).toBe(130);
+      expect(hp - b.hp).toBe(150);
     });
 
     it('mirrors the tumble, settles on the floor and leaves held and KO poses alone', () => {

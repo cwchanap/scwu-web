@@ -23,7 +23,7 @@ import {
   isLanding,
 } from './skillInk';
 
-// Move the entire count by the same amount. A clipped count sits one row
+// Move the entire count by the same amount. A clipped count moves
 // higher so shifting it inward doesn't cover the next opponent's count.
 export function deltaCountShift(
   e: Effect,
@@ -43,16 +43,24 @@ export function deltaCountShift(
   const left =
     (width * (String(group.count).length - 1) - digit.dx) * ART_SCALE;
   const right = (text.dx + text.width) * ART_SCALE;
-  if (x + right <= 0 || x - left >= WIDTH) return 0;
   return Math.max(left, Math.min(WIDTH - right, x)) - x;
 }
 
-// Only the nine rapid pulses use response 406. The knockdown (340) spawns
+// Only the rapid pulses use response 406. The knockdown (340) spawns
 // some of the same particles, so use their original response, not their clip.
 export function fadeVoltekka(e: Effect, sprite: Phaser.GameObjects.Image) {
-  if (e.who !== 'delta' || e.originBranch !== 17160 || e.impact !== 406) return;
+  if (
+    e.who !== 'delta' ||
+    e.impact !== 406 ||
+    (e.originBranch !== 17160 && e.originBranch !== 17110)
+  )
+    return;
   const peak = e.clip === 406 ? 0.8 : 0.4;
-  sprite.setAlpha(sprite.alpha * peak * Math.max(0, 1 - e.age / 13));
+  sprite.setAlpha(
+    sprite.alpha *
+      peak *
+      Math.max(0, 1 - e.age / (e.originBranch === 17110 ? 2 : 4)),
+  );
 }
 
 // Use the existing art on the effect's clock, including an ECHO replay.
@@ -441,7 +449,7 @@ function voltekka(ink: SkillInk, f: Fighter, y: number, d: number, t: number) {
   const origin = beamOrigin(f);
   if (!origin) return;
   const x = origin.x + 72 * d;
-  const phase = (t % 6) / 6; // One travelling flare per strike.
+  const phase = (t % 6) / 6; // One travelling flare per three hits.
   const width = 14 + 10 * (1 - phase) + (t >= 24 ? 9 : 0);
   ink.fx.shadeStage(0.38);
   beam(ink, x, y, d === 1 ? 0 : Math.PI, 672, width, t, origin);
@@ -901,6 +909,9 @@ function skyBreak(ink: SkillInk, x: number, y: number, d: number, t: number) {
       crystal(g, focus + dx, py, Math.PI / 2, 20 + 17 * p, i % 2 === 0);
       streak(g, focus + dx, py, 0, -h, 11, jade, 0.85);
     }
+    // The two crystal strikes land as the victim falls and the cage closes.
+    crossCut(ink, x + 100 * d, y - 94, t - 300, false);
+    crossCut(ink, x + 108 * d, y - 72, t - 342, true);
     ink.burst(x - 54 * d, y - 198, t - 342, 128, true);
     if (t >= 390) {
       const drop = ((t - 390) / 32) ** 2;
@@ -1079,17 +1090,6 @@ export function drawDeltaEffect(
     y = e.y / ART_SCALE,
     t = e.age;
   switch (e.clip) {
-    case 371:
-      // One-stock flashes play behind the fighters while the match runs.
-      // Fade with the flash itself, even after ECHO's four-tick pose ends.
-      if (
-        t < 46 &&
-        (e.originBranch === 17110 ||
-          e.originBranch === 17170 ||
-          e.originBranch === 17180)
-      )
-        ink.fx.shadeStage(0.94 * Math.min(1, (46 - t) / 18));
-      break;
     case 17111:
     case 17112:
     case 17113:

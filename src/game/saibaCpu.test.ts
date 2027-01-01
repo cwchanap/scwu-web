@@ -102,6 +102,32 @@ describe('CPU SAIBA’s rows (HPA-1053)', () => {
     for (let c = 1; c <= 9; c++) expect(kept.has(c), `${c}`).toBe(false);
   });
 
+  it('uses both one-stock options in the full table and favours a finisher with three stocks', () => {
+    const [target, saiba] = new Match('cpu', false, 1, ['ryuko', 'saiba'])
+      .fighters;
+    saiba.x = target.x + 200 * 1.5;
+    const choices = (stocks: number, wind: number) => {
+      saiba.stock = stocks;
+      const counts = new Map<number, number>();
+      for (let seed = 1; seed <= 100; seed++) {
+        const cpu = new CpuVM(table, 100, seed, CPU_CONTROLS.saiba);
+        const { command } = cpu.input(saiba, target, () => ({
+          closing: new Set(),
+          lifeLine: 156,
+          wind,
+        }));
+        if (command) counts.set(command, (counts.get(command) ?? 0) + 1);
+      }
+      return (id: number) => counts.get(id) ?? 0;
+    };
+    const one = choices(1, -1);
+    expect(one(2)).toBeGreaterThanOrEqual(10);
+    expect(one(3)).toBeGreaterThanOrEqual(10);
+    expect(one(4) + one(5)).toBe(0);
+    expect(choices(3, -1)(5)).toBeGreaterThan(50);
+    expect(choices(3, 1)(16)).toBeGreaterThan(50);
+  });
+
   it.each([
     ...DOWNWIND.map((r) => [...r, -1] as const),
     ...UPWIND.map((r) => [...r, 1] as const),

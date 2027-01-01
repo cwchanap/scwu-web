@@ -410,9 +410,9 @@
   "cpu": [
     {
       "flags": 0,
-      "probability": 45,
-      "min": 30,
-      "max": 170,
+      "probability": 70,
+      "min": 0,
+      "max": 205,
       "steps": [
         { "direction": 0, "command": 19, "duration": 1 },
         {
@@ -457,7 +457,7 @@
     },
     {
       "flags": 0,
-      "probability": 5,
+      "probability": 20,
       "min": 100,
       "max": 1180,
       "needs": "downwind",
@@ -465,7 +465,7 @@
     },
     {
       "flags": 0,
-      "probability": 6,
+      "probability": 26,
       "min": 60,
       "max": 270,
       "needs": "downwind",
@@ -481,7 +481,7 @@
     },
     {
       "flags": 0,
-      "probability": 12,
+      "probability": 36,
       "min": 0,
       "max": 290,
       "needs": "downwind",
@@ -489,8 +489,8 @@
     },
     {
       "flags": 0,
-      "probability": 45,
-      "min": 150,
+      "probability": 70,
+      "min": 100,
       "max": 1180,
       "needs": "downwind",
       "steps": [{ "direction": 0, "command": 5, "duration": 1 }]
@@ -529,7 +529,7 @@
     },
     {
       "flags": 0,
-      "probability": 60,
+      "probability": 75,
       "min": 0,
       "max": 1180,
       "needs": "upwind",

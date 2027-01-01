@@ -773,22 +773,29 @@ describe('SAIBA and DELTA skills', () => {
     },
   );
 
-  it('fades a one-stock cast with the flash after ECHO returns to idle', () => {
-    const { scene, view, artIn } = boot();
-    artIn();
-    const match = new Match('practice', false, 3, ['delta', 'saiba']);
-    const fx = view.skillEffects as SkillEffects;
-    const shade = vi.spyOn(fx, 'shadeStage');
-    const sprite = scene.add.image(0, 0, 'cast');
-    const flash = spawn(match, 0, 371, { x: 0, y: 0 });
-    flash.originBranch = 17170;
-    match.effects = [flash];
-    for (const age of [5, 37, 46]) {
-      flash.age = age;
-      fx.draw(match, [sprite]);
-    }
-    expect(shade.mock.calls).toEqual([[0.94], [0.47]]);
-  });
+  it.each([
+    [0, 371, 17170],
+    [1, 371, 19030],
+    [1, 374, 19050],
+  ] as const)(
+    'fades the cast with the flash for seat %i, clip %i, skill %i',
+    (owner, clip, branch) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const match = new Match('practice', false, 3, ['delta', 'saiba']);
+      const fx = view.skillEffects as SkillEffects;
+      const shade = vi.spyOn(fx, 'shadeStage');
+      const sprite = scene.add.image(0, 0, 'cast');
+      const flash = spawn(match, owner, clip, { x: 0, y: 0 });
+      flash.originBranch = branch;
+      match.effects = [flash];
+      for (const age of [5, 37, 46]) {
+        flash.age = age;
+        fx.draw(match, [sprite]);
+      }
+      expect(shade.mock.calls).toEqual([[0.94], [0.47]]);
+    },
+  );
 
   it('tracks all three SKY BREAK passes and clears the trail on landing', () => {
     const f = new Match('practice', false, 3, ['delta', 'saiba']).fighters[0];
@@ -1181,25 +1188,25 @@ describe('DELTA visual feedback', () => {
       target.x = f.x + 300;
       const alpha = (clip: number) =>
         draw().find(({ e }) => e.clip === clip)?.sprite.alpha;
-      for (let t = 0; t <= (guard ? 181 : 290); t++) {
+      for (let t = 0; t <= (guard ? 181 : 298); t++) {
         m.step(t ? {} : { command: 4 }, { guard });
         if (t === 181 && guard) expect(alpha(370)).toBe(1);
         if (guard) continue;
-        if (t === 172) expect(alpha(406)).toBeGreaterThan(0.5);
-        if (t === 181) {
+        if (t === 171) expect(alpha(406)).toBeGreaterThan(0.5);
+        if (t === 181) expect(alpha(347)).toBeLessThan(0.5);
+        if (t === 174) {
           expect(alpha(406)).toBeLessThan(0.25);
-          expect(alpha(347)).toBeLessThan(0.5);
           // The rotating rays now replace the fixed-size sheet.
           expect(m.effects.some((e) => e.clip === 17161)).toBe(true);
           expect(alpha(17161)).toBeUndefined();
         }
-        if (t === 290) expect(alpha(340)).toBe(1);
+        if (t === 298) expect(alpha(340)).toBe(1);
       }
     }
   });
 
   it.each([-1, 1])(
-    'draws separate ten-hit counts for two B.R. opponents at the screen edge (direction %i)',
+    'draws separate 30-hit counts for two B.R. opponents at the screen edge (direction %i)',
     (direction) => {
       const battle = structuredClone(brChaosBattle('delta', 1));
       // Two identical fighters must still get independent counts.
@@ -1217,16 +1224,16 @@ describe('DELTA visual feedback', () => {
       targets[0].x = f.x + direction * 260;
       targets[1].x = f.x + direction * 390;
       const { label, digits } = ui.combo;
-      for (let t = 0; t <= 300; t++) {
+      for (let t = 0; t <= 308; t++) {
         m.step(t ? {} : { command: 4 }, {});
-        // At 290 the ninth count still exists. By 300 the lettering has
+        // At 298 the previous count still exists. By 308 the lettering has
         // switched to additive blending in the original script.
-        if (t !== 290 && t !== 300) continue;
+        if (t !== 298 && t !== 308) continue;
         const visible = draw();
         const rows = targets.map((victim) => {
           const group = visible.filter(({ e }) => e.glyphOf?.victim === victim);
           expect(group.map(({ e }) => e.clip).sort()).toEqual(
-            [label, digits[1], digits[0]].sort(),
+            [label, digits[3], digits[0]].sort(),
           );
           for (const { e, sprite } of group) {
             expect(sprite.blendMode).toBe(phaserStub.BlendModes.NORMAL);

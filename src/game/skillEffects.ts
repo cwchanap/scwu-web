@@ -1221,6 +1221,17 @@ export class SkillEffects {
         // they obscure the launch and the next contact.
         sprite.setAlpha(sprite.alpha * Math.max(0, 0.6 - e.age / 24));
       }
+      // Keep the cast visible even if the fighter has already left the pose.
+      if (
+        e.age < 46 &&
+        ((e.who === 'saiba' && (e.clip === 371 || e.clip === 374)) ||
+          (e.who === 'delta' &&
+            e.clip === 371 &&
+            (e.originBranch === 17110 ||
+              e.originBranch === 17170 ||
+              e.originBranch === 17180)))
+      )
+        this.shadeStage(0.94 * Math.min(1, (46 - e.age) / 18));
       if (e.who === 'saiba') drawSaibaEffect(this.ink, e, sprite);
       else if (e.who === 'delta') drawDeltaEffect(this.ink, e, sprite, owner);
       else if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);

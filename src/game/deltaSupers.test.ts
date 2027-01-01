@@ -346,9 +346,9 @@ describe.each([0, 1] as const)(
             }
           },
         );
-        expect(hits).toHaveLength(6);
+        expect(hits).toHaveLength(8);
         expect(impacts).toEqual(hits);
-        expect(reactions).toEqual([1, 14, 1, 14, 1, 15]);
+        expect(reactions).toEqual([1, 14, 1, 14, 1, 14, 1, 15]);
       });
 
       it('only commits SKY BREAK on contact and holds the striker for the dive', () => {
@@ -365,14 +365,16 @@ describe.each([0, 1] as const)(
         expect(rows[12].victim).toBe('superHeld');
         expect(rows.filter((r) => r.action === 17181)).toHaveLength(513);
         expect(losses(rows)).toEqual([
-          [9 + 24, 10],
-          [9 + 70, 10],
-          [9 + 157, 10],
-          [9 + 207, 10],
-          [9 + 257, 10],
-          [9 + 422, 40],
+          [9 + 24, 20],
+          [9 + 70, 20],
+          [9 + 157, 20],
+          [9 + 207, 20],
+          [9 + 257, 20],
+          [9 + 300, 20],
+          [9 + 342, 20],
+          [9 + 422, 20],
         ]);
-        expect([d.f.hits, d.f.damage]).toEqual([6, 90]);
+        expect([d.f.hits, d.f.damage]).toEqual([8, 160]);
 
         expect(rows.some((r) => r.victim === 'sweep')).toBe(true);
         expect(d.f.stock).toBe(0);
@@ -398,7 +400,7 @@ describe.each([0, 1] as const)(
                 seen.add(e.glyphOf.count);
           },
         );
-        expect([...seen]).toEqual([2, 3, 4, 5, 6]);
+        expect([...seen]).toEqual([2, 3, 4, 5, 6, 7, 8]);
       });
 
       it('finishes a low-life striker on the dive and releases them for the KO', () => {
@@ -411,7 +413,7 @@ describe.each([0, 1] as const)(
           at(1, { punch: true }),
         );
         expect(losses(rows)).toEqual([[9 + 422, 1]]);
-        expect(d.f.hits).toBe(6);
+        expect(d.f.hits).toBe(8);
         expect(d.other.held).toBeNull();
         expect(d.other.hitStop).not.toBe(-1);
       });
@@ -539,17 +541,13 @@ describe.each([0, 1] as const)(
     });
 
     describe('VOLTEKKA', () => {
-      it('immediately fires five hits of 26 for 130, and spends one stock', () => {
+      it('immediately fires 15 hits of 10 for 150, and spends one stock', () => {
         const d = duel(side);
         const rows = trace(d, 260, at(0, { command: SUPER.voltekka }));
-        expect(losses(rows)).toEqual([
-          [0, 26],
-          [6, 26],
-          [12, 26],
-          [18, 26],
-          [24, 26],
-        ]);
-        expect(total(rows)).toBe(130);
+        expect(losses(rows)).toEqual(
+          Array.from({ length: 15 }, (_, i) => [2 * i, 10]),
+        );
+        expect(total(rows)).toBe(150);
         expect(d.f.stock).toBe(d.f.maxStock - 1);
         // Nothing of his own was lost, and it knocks down with the last hit.
         expect(d.f.hp).toBe(LIFE);
@@ -574,7 +572,7 @@ describe.each([0, 1] as const)(
       it('draws the beam exactly as long as its box is on, and the box is the drawn beam: 0 to 728 in front of him', () => {
         const volt = script(VOLTEKKA, 'delta');
         const boxes = volt.events.filter((e) => e.op === 'box' && e.w);
-        expect(boxes).toHaveLength(5);
+        expect(boxes).toHaveLength(15);
         // The flare starts where the plates open (x 0, its middle 30 px in), 19
         // tiles of 32 follow from 64, and the tip, 56 px long, ends the beam.
         const spawned = volt.events.filter((e) => e.op === 'spawn');
@@ -626,7 +624,7 @@ describe.each([0, 1] as const)(
         }
       });
 
-      it('deals 10 chip per pulse against standing or crouching guard', () => {
+      it('deals 4 chip per pulse against standing or crouching guard', () => {
         for (const crouch of [false, true]) {
           const d = duel(side);
           const guard: Input = { [d.hold]: true, ...(crouch && { crouch }) };
@@ -639,7 +637,7 @@ describe.each([0, 1] as const)(
           expect(
             losses(rows).map(([, damage]) => damage),
             String(crouch),
-          ).toEqual([10, 10, 10, 10, 10]);
+          ).toEqual(Array(15).fill(4));
           const seen = new Set(rows.map((r) => r.victim));
           expect(seen.has(crouch ? 'crouchBlock' : 'block')).toBe(true);
         }
@@ -668,7 +666,7 @@ describe.each([0, 1] as const)(
 
       it('can be jumped: a jump timed to the beam passes under it, a late one is caught', () => {
         const window = jumpOver('ryuko', 0);
-        // Pressed 21 to 29 ticks before the first hit it clears all five;
+        // Pressed 21 to 29 ticks before the first hit it clears all 15;
         // earlier it comes down into the last, later it is caught rising.
         expect(window).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29]);
       });
@@ -704,7 +702,7 @@ describe.each([0, 1] as const)(
           d.run(10);
           expect(Math.abs(d.other.x - d.f.x)).toBeGreaterThan(500);
           const rows = trace(d, 200, at(0, { command: SUPER.voltekka }));
-          expect(total(rows), String(dir)).toBe(130);
+          expect(total(rows), String(dir)).toBe(150);
         }
       });
 
@@ -1186,7 +1184,7 @@ describe.each([0, 1] as const)(
         expect(rows.some((r) => r.victim === 'slamBounce')).toBe(true);
         const rise = rows.filter((r) => r.victim === 'getUp').at(-1)!.t;
         expect(first(rows, (r) => r.action === PAYBACK)).toBeGreaterThan(rise);
-        expect(losses(rows).map(([, hp]) => hp)).toEqual([22, 22, 36, 140]);
+        expect(losses(rows).map(([, hp]) => hp)).toEqual([22, 22, 36, 150]);
       });
 
       it('waits for VAULT’s launch and recovery before automatic PAYBACK', () => {
@@ -1197,7 +1195,7 @@ describe.each([0, 1] as const)(
         expect(rows.some((r) => r.victim === 'launchUp')).toBe(true);
         const rise = rows.filter((r) => r.victim === 'getUp').at(-1)!.t;
         expect(first(rows, (r) => r.action === PAYBACK)).toBeGreaterThan(rise);
-        expect(losses(rows).map(([, hp]) => hp)).toEqual([15, 140]);
+        expect(losses(rows).map(([, hp]) => hp)).toEqual([15, 150]);
       });
 
       it('waits out the knockdown from a last-second catch before automatic PAYBACK', () => {
@@ -1205,7 +1203,7 @@ describe.each([0, 1] as const)(
         recall(d);
         d.run(465);
         const rows = trace(d, 310, undefined, at(0, { punch: true }));
-        expect(losses(rows).map(([, hp]) => hp)).toEqual([45, 165]);
+        expect(losses(rows).map(([, hp]) => hp)).toEqual([45, 200]);
         const rise = first(rows, (r) => r.victim === 'getUp')!;
         const dash = first(rows, (r) => r.action === PAYBACK)!;
         expect(dash).toBeGreaterThan(rise);
@@ -1302,7 +1300,7 @@ describe.each([0, 1] as const)(
         expect(d.f.memory!.full!.paying).toBe(false);
       });
 
-      it('ends in PAYBACK when the time is out: it crosses the screen and hits for 140 and a knockdown, once', () => {
+      it('ends in PAYBACK when the time is out: it crosses the screen and hits for 150 and a knockdown, once', () => {
         const d = duel(side);
         recall(d);
         const entered: number[] = [];
@@ -1315,7 +1313,7 @@ describe.each([0, 1] as const)(
         // The 500th tick of the time, as the ticket's 5 s say.
         expect(entered[0]).toBeGreaterThanOrEqual(CAST + RECALL.ticks - 2);
         expect(entered[0]).toBeLessThanOrEqual(CAST + RECALL.ticks + 2);
-        expect(total(rows)).toBe(140);
+        expect(total(rows)).toBe(150);
         expect(
           rows.some((r) => r.victim === 'knockdown' || r.victim === 'sweep'),
         ).toBe(true);
@@ -1334,7 +1332,7 @@ describe.each([0, 1] as const)(
         // The shards flash for 0.4 s, then he goes.
         expect(d.f.memory!.full!.flash).toBeGreaterThan(30);
         const rows = trace(d, 120);
-        expect(total(rows)).toBe(140);
+        expect(total(rows)).toBe(150);
         // Not entered a second time by the time running out later.
         d.run(RECALL.ticks);
         expect(
@@ -1384,13 +1382,15 @@ describe.each([0, 1] as const)(
       });
 
       it.each([
-        [0, 140],
-        [1, 165],
-        [2, 190],
-        [3, 215],
-        [5, 215],
+        [0, 150],
+        [1, 200],
+        [2, 250],
+        [3, 300],
+        [4, 350],
+        [5, 400],
+        [6, 400],
       ])(
-        'hits for 140 and 25 for each move caught, up to three: %i caught, %i',
+        'hits for 150 and 50 for each move caught, up to five: %i caught, %i',
         (caught, damage) => {
           const d = duel(side, 80);
           recall(d);
@@ -1423,7 +1423,7 @@ describe.each([0, 1] as const)(
         const start = first(rows, (r) => r.action === PAYBACK_GUARDED)!;
         expect(start).toBeDefined();
         // Guarded for 40% chip.
-        expect(total(rows)).toBe(56);
+        expect(total(rows)).toBe(60);
         // Open for 80 of its own ticks, a hit of the opponent's landing in it.
         const open = rows.filter((r) => r.action === PAYBACK_GUARDED);
         expect(open.length).toBeGreaterThanOrEqual(OPEN);
@@ -1564,7 +1564,7 @@ describe.each([0, 1] as const)(
       // on and reaches him, and a PAYBACK begun there deals nothing), it waits
       // and lands when the super is over.
       it.each([70, 160])(
-        'waits out the shock of RYUKO’s B G and pays back its 140 once the super is over, at %i px',
+        'waits out the shock of RYUKO’s B G and pays back its 150 once the super is over, at %i px',
         (gap) => {
           const d = duel(side, gap);
           recall(d);
@@ -1600,7 +1600,7 @@ describe.each([0, 1] as const)(
           expect(foe).not.toBe('script');
           expect(foe).not.toBe('shock');
           // It lands in full, once, and the recall is over.
-          expect(dealt).toBe(140);
+          expect(dealt).toBe(150);
           expect(d.f.memory!.full ?? null).toBeNull();
           expect(burnt(d.f) + shards(d.f)).toBe(0);
         },
@@ -1899,14 +1899,14 @@ describe.each([0, 1] as const)(
     });
 
     describe('VOLTEKKA reaches only in front of him', () => {
-      it('keeps its aim and misses the next four pulses when crossed up after release', () => {
+      it('keeps its aim and misses the remaining pulses when crossed up after release', () => {
         // Leave enough room for the first hit to push the target toward his back.
         for (const back of [90, 150, 300, 500, 800]) {
           const d = duel(side);
           const way = d.f.facing;
           const hp = d.other.hp;
           d.step({ command: SUPER.voltekka });
-          expect(hp - d.other.hp).toBe(26);
+          expect(hp - d.other.hp).toBe(10);
           d.other.x = d.f.x - back * way;
           const rows = trace(d, 32);
           expect(d.f.facing).toBe(way);
@@ -1918,7 +1918,7 @@ describe.each([0, 1] as const)(
         for (const gap of [60, 90, 300, 700, 1200]) {
           const d = duel(side, gap);
           const rows = trace(d, 260, at(0, { command: SUPER.voltekka }));
-          expect(total(rows), String(gap)).toBe(130);
+          expect(total(rows), String(gap)).toBe(150);
         }
       });
     });

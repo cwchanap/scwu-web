@@ -827,7 +827,19 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
     'pays once for %s or refuses the whole motion',
     (input, cost, action) => {
       for (const stocks of [cost - 1, cost]) {
-        const { f, moves, wait } = cast(input, side, 400, false, stocks);
+        const { match, f, moves, wait } = cast(input, side, 400, false, stocks);
+        const flashes = match.effects.filter(
+          (e) => e.owner === side && (e.clip === 371 || e.clip === 374),
+        );
+        const sounds = match.sounds.filter(
+          (s) => s.owner === side && s.index === 22,
+        );
+        expect(flashes.map((e) => e.clip)).toEqual(
+          stocks === cost ? [cost === 3 ? 374 : 371] : [],
+        );
+        expect(sounds).toHaveLength(stocks === cost ? 1 : 0);
+        expect(match.freeze).toBe(0);
+        if (stocks === cost) expect(flashes[0].z).toBeLessThan(f.z);
         wait(45);
         if (stocks === cost) {
           expect(moves).toContain(action);

@@ -261,6 +261,9 @@
                     </td>
                   {/if}
                   <td class="desc">
+                    {#if row.damage}
+                      <b class="damage">{t('guide.damage')} {row.damage}</b>
+                    {/if}
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                     {@html row.desc}
                   </td>
@@ -637,6 +640,10 @@
     font-size: 15px;
     line-height: 1.45;
     color: #d7e3f1;
+  }
+  .damage {
+    display: block;
+    font-variant-numeric: tabular-nums;
   }
   .moves .desc :global(b) {
     color: var(--gold);

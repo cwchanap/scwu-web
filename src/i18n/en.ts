@@ -438,6 +438,7 @@ export const en = {
     // A cost over one stock is plural; the pips' label names the cap.
     stock: '{count} stock',
     stocks: '{count} stocks',
+    damage: 'Damage',
     halfStock: '½ stock',
     halfStockLabel: 'Half a stock',
     stockOf: '{cost} of {cap} stocks',

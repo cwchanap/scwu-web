@@ -398,6 +398,7 @@ export const zhHant: Dictionary = {
     },
     stock: '{count} 格',
     stocks: '{count} 格',
+    damage: '傷害',
     halfStock: '½ 格',
     halfStockLabel: '半格',
     stockOf: '{cap} 格中的 {cost} 格',

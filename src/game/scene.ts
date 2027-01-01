@@ -3371,7 +3371,7 @@ export class TrainingScene extends Phaser.Scene {
               GROUND +
                 effect.y +
                 pose.dy * ART_SCALE -
-                Math.min(24 * ART_SCALE, Math.abs(shift) * 2),
+                Math.min(48 * ART_SCALE, Math.abs(shift)),
             );
           return;
         }

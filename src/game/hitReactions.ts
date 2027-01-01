@@ -19,7 +19,7 @@ export function hitReaction(f: Fighter, base: Pose) {
   switch (action) {
     case 'hitRapid':
     case 'airHitRapid': {
-      // Six ticks between beam hits. Pulse once per contact without cycling
+      // Pulse once per contact without cycling
       // through the entire standing and airborne drawings on each pulse.
       const kick = Math.max(0, 1 - t / 6);
       const pose = animationFrame(

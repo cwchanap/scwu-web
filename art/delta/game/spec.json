@@ -358,8 +358,8 @@
       "above": 165,
       "payback": 17140,
       "flash": 40,
-      "bonus": 25,
-      "max": 3,
+      "bonus": 50,
+      "max": 5,
       "swap": "white",
       "glow": {
         "mode": 0,

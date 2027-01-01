@@ -574,7 +574,7 @@ describe.each([0, 1] as const)(
         expect(colorSwap(d.match, d.f)).toBe('vents');
       });
 
-      it('begins when VOLTEKKA is punished in recovery after all five hits', () => {
+      it('begins when VOLTEKKA is punished in recovery after all 15 hits', () => {
         const d = duel(side);
         d.f.hp = MARK + 10;
         const rival = d.other.hp;
@@ -591,7 +591,7 @@ describe.each([0, 1] as const)(
         expect(blaster(d)).toBeGreaterThan(0);
         expect(d.f.hp).toBe(taken);
         expect(d.f.phase!.on).toBe(true);
-        expect(d.other.hp).toBe(rival - 130);
+        expect(d.other.hp).toBe(rival - 150);
       });
 
       it('does not turn a behind-the-wall blow into a loss: LANCE WALL’s chip takes him to 165 and the crack replaces the wall', () => {
@@ -1576,10 +1576,10 @@ describe.each([0, 1] as const)(
         return { d, hits, rows, total: LIFE - d.other.hp };
       };
 
-      it('rises for 1.2 s, then beams ten hits of 30 for 300, with the stocks gone and the shards burnt', () => {
+      it('rises for 1.2 s, then beams 30 hits of 10 for 300, with the stocks gone and the shards burnt', () => {
         const { d, rows, total } = fire(300);
-        expect(rows).toHaveLength(10);
-        expect(rows.every(([, loss]) => loss === 30)).toBe(true);
+        expect(rows).toHaveLength(30);
+        expect(rows.every(([, loss]) => loss === 10)).toBe(true);
         expect(total).toBe(300);
         // The first hit comes at the end of the rise, 120 ticks after the 50 of
         // the super flash.
@@ -1608,12 +1608,12 @@ describe.each([0, 1] as const)(
 
       it('can be guarded, where it takes 120 in chip, and not walked through', () => {
         const guard: Input = { [side === 0 ? 'right' : 'left']: true };
-        const { total, d, rows } = fire(300, guard);
+        const { total, d, rows } = fire(300, guard, 680);
         expect(total).toBe(120);
         expect(d.other.hp).toBeGreaterThan(0);
-        // Ten guarded hits of 12, a guard's stop making each wait a little.
-        expect(rows).toHaveLength(10);
-        expect(rows.every(([, loss]) => loss === 12)).toBe(true);
+        // Thirty guarded hits of 4, a guard's stop making each wait a little.
+        expect(rows).toHaveLength(30);
+        expect(rows.every(([, loss]) => loss === 4)).toBe(true);
       });
 
       it('cannot be hit while it rises or fires, and he lands open for 0.8 s', () => {
