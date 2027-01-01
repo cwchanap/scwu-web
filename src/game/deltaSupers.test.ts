@@ -7,7 +7,7 @@ import {
 } from './animations';
 import type { ObjectKey } from './animations';
 import { entriesOf } from './commands';
-import { memoryOf } from './characters';
+import { ART_SCALE, memoryOf } from './characters';
 import type { Who } from './characters';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
@@ -19,6 +19,8 @@ import {
   NAME_TICKS,
   RECALL_LABEL,
 } from './rules/memory';
+import { ROSTER } from './select';
+import { scenarioOf, type Battle } from './story';
 import { knockOut, playing, scriptsOf } from './testing';
 
 // DELTA's supers and the burn (HPA-1010, Part 1): VOLTEKKA, FLASHBACK and FULL
@@ -1099,6 +1101,55 @@ describe.each([0, 1] as const)(
         expect(rows.some((r) => r.action === 17065)).toBe(true);
         expect(d.f.memory?.full?.caught).toBe(1);
         expect(d.f.hp).toBe(LIFE);
+      });
+
+      it('hits the caught CRASH INTRUDE attacker across an 800 source px gap', () => {
+        // Stage walls allow a crossing strike beyond the usual VS camera.
+        const battle = scenarioOf('ryuko')[0] as Battle;
+        const match = new Match(
+          'practice',
+          false,
+          3,
+          ['delta', 'delta'],
+          'court',
+          false,
+          {
+            ...battle,
+            letterings: 0,
+            slots: [{ ...battle.slots[0]!, player: ROSTER.indexOf('delta') }],
+          },
+        );
+        const f = match.fighters[side];
+        const other = match.fighters[1 - side];
+        const step = (mine: Input = {}, theirs: Input = {}) =>
+          side ? match.step(theirs, mine) : match.step(mine, theirs);
+        for (
+          let t = 0;
+          t < 400 && (playing(f) !== 'idle' || playing(other) !== 'idle');
+          t++
+        )
+          step();
+        f.x = ((match.stageWidth - f.facing * 800) / 2) * ART_SCALE;
+        other.x = f.x + f.facing * 800 * ART_SCALE;
+        f.stock = f.maxStock;
+        step({ command: SUPER.fullRecall });
+        for (let t = 0; t < CAST; t++) step();
+        step({}, { command: 15 }); // CRASH INTRUDE
+        for (let t = 0; t < 100; t++) step();
+        expect(f.memory?.full?.caught).toBe(1);
+        expect(f.hp).toBe(LIFE);
+        expect(LIFE - other.hp).toBe(45);
+      });
+
+      it('waits for the opponent to rise from OVERHEAD SLAM before automatic PAYBACK', () => {
+        const d = duel(side);
+        recall(d);
+        d.run(390);
+        const rows = trace(d, 410, (t) => ({ punch: [0, 14, 50].includes(t) }));
+        expect(rows.some((r) => r.victim === 'slamBounce')).toBe(true);
+        const rise = rows.filter((r) => r.victim === 'getUp').at(-1)!.t;
+        expect(first(rows, (r) => r.action === PAYBACK)).toBeGreaterThan(rise);
+        expect(losses(rows).map(([, hp]) => hp)).toEqual([22, 22, 36, 140]);
       });
 
       it('waits out the knockdown from a last-second catch before automatic PAYBACK', () => {
