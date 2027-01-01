@@ -3976,7 +3976,7 @@ export const GUIDES_DATA = {
           {
             name: 'PIN 5',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 200. Hold away from him to guard.',
+            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 120; at most two blasts from one cast hit the same opponent, for 240 at most. Hold away from him to guard.',
             cost: 2,
           },
           {

@@ -713,7 +713,7 @@ describe('5-TIMES: PIN 5', () => {
       run(match, 5);
       one.stock = 4;
       press(match, KEYS.pin);
-      expect(two.maxHp - two.hp).toBe(800);
+      expect(two.maxHp - two.hp).toBe(240);
       const hp = two.hp;
       press(match, KEYS.pin, { guard: true });
       run(match, 30, {}, { guard: true });
@@ -723,8 +723,8 @@ describe('5-TIMES: PIN 5', () => {
   );
 
   it('with no copies, covers both close and distant opponents', () => {
-    expect(pin(0, 200)).toBe(400);
-    expect(pin(0, 500)).toBe(400);
+    expect(pin(0, 200)).toBe(240);
+    expect(pin(0, 500)).toBe(240);
     // Past its blast it takes nothing.
     expect(pin(0, 850)).toBe(0);
   });
@@ -767,7 +767,7 @@ describe('5-TIMES: PIN 5', () => {
   );
 
   it('is guarded for the chip of a skill, 30%', () => {
-    expect(pin(0, 200, { guard: true })).toBe(120);
+    expect(pin(0, 200, { guard: true })).toBe(72);
   });
 
   // The expanded blast reaches the floor and catches crouching fighters.
@@ -775,22 +775,22 @@ describe('5-TIMES: PIN 5', () => {
     const boxes = scriptsOf('fivetimes')[18081].events.filter(
       (e) => e.op === 'box' && e.w,
     );
-    expect(boxes).toMatchObject([{ y: -76, w: 95, h: 76, damage: 200 }]);
-    expect(pin(0, 150, { crouch: true })).toBe(200);
+    expect(boxes).toMatchObject([{ y: -76, w: 95, h: 76, damage: 120 }]);
+    expect(pin(0, 150, { crouch: true })).toBe(120);
   });
 
   it.each([
-    [1, 200],
-    [2, 400],
-    [3, 510],
-    [4, 510],
+    [1, 120],
+    [2, 240],
+    [3, 240],
+    [4, 240],
   ])(
-    'bursts one where each of %i stood, far from him, up to a three-blast KO',
+    'bursts one where each of %i stood, far from him, up to a two-blast cap',
     (out, loss) => expect(pin(out, 850)).toBe(loss),
   );
 
-  it('adds the one in front to the four: all five on one spot knock RYUKO out', () => {
-    expect(pin(4, 200)).toBe(510);
+  it('adds the one in front to the four: all five on one spot cap at two blasts', () => {
+    expect(pin(4, 200)).toBe(240);
   });
 
   it('puts each down where its afterimage stood, in the air too, to burst after a short fuse', () => {
@@ -850,7 +850,7 @@ describe('5-TIMES: PIN 5', () => {
       match.step({}, t === 40 ? { command: PUNCH } : {});
       if (objects(match, 18081).some((e) => e.box)) blast++;
     }
-    expect([blast, two.maxHp - two.hp]).toEqual([6, 600]);
+    expect([blast, two.maxHp - two.hp]).toEqual([6, 240]);
   });
 
   it('spends its blast on no object: YINAN’s dash copy stands in it, and she runs in after', () => {
@@ -866,7 +866,7 @@ describe('5-TIMES: PIN 5', () => {
     expect(two.hp).toBe(two.maxHp);
     two.x = one.x + 150;
     run(match, 3);
-    expect(two.maxHp - two.hp).toBe(200);
+    expect(two.maxHp - two.hp).toBe(120);
   });
 });
 

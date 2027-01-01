@@ -230,7 +230,7 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
   it('puts PIN 5’s grenade on an opponent in its reach', () => {
     for (const gap of [60, 100, 160])
       expect(
-        share(row(PIN, 0), { gap }, ({ taken }) => taken >= 200),
+        share(row(PIN, 0), { gap }, ({ taken }) => taken >= 120),
         `${gap}`,
       ).toBeGreaterThan(0.95);
   });
