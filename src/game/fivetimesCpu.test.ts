@@ -65,7 +65,7 @@ describe('CPU 5-TIMES’s table (HPA-1081)', () => {
         Math.max(0, ...presses(entry).map((c) => spec.cpuStocks[c] ?? 0)),
       ]),
     );
-    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 1, 7: 1, 8: 2, 16: 3 });
+    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 1, 6: 1, 8: 2, 16: 3 });
     // CATCH UP waits for afterimages to call, FASTER for the last to end.
     for (const flags of [0, 2]) expect(row(CATCH_UP, flags).needs).toBe('wake');
     expect(row(FASTER, 0).needs).toBe('untimed');

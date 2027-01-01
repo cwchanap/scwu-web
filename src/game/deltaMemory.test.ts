@@ -1296,7 +1296,7 @@ const SKILLS: Partial<Record<Who, Pick>> = {
   shuwa: [8, 'SHUWATCH'],
   toppa: [4, 'DRILL'],
   delta: [6, 'LUNGE'],
-  fivetimes: [13, 'RED WAKE'],
+  fivetimes: [7, 'RED WAKE'],
   saiba: [8, 'CUT · CUT · GONE'],
 };
 const SHOTS: Partial<Record<Who, Pick>> = {

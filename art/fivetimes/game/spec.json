@@ -12,7 +12,7 @@
       ["megaBeam", 3],
       ["drill", 4],
       ["axe", 5],
-      ["iori", 13],
+      ["iori", 7],
       ["dash", 19],
       ["ex", 10],
       ["blackRush", 9]
@@ -33,7 +33,7 @@
   "opening": { "script": 71, "en": 400 },
   "commands": {
     "keep": [4, 5, 11, 12, 14, 15, 17, 18],
-    "renumber": { "6": 13 },
+    "renumber": { "6": 7 },
     "new": {
       "1": {
         "window": 85,
@@ -60,20 +60,20 @@
         "steps": [12292, 12290, 12292, 12290, 8208]
       },
       "6": {
-        "window": 10,
-        "near": 18110,
-        "far": 18110,
-        "air": 0,
-        "crouch": 18110,
-        "steps": [8224]
-      },
-      "7": {
         "window": 50,
         "near": 18120,
         "far": 18120,
         "air": 0,
         "crouch": 18120,
         "steps": [12292, 12294, 12292, 12290, 8320]
+      },
+      "7": {
+        "window": 35,
+        "near": 221,
+        "far": 221,
+        "air": 0,
+        "crouch": 221,
+        "steps": [12288, 12292, 12288, 12290, 8320]
       },
       "8": {
         "window": 50,
@@ -100,12 +100,12 @@
         "steps": [12288, 12292, 12288, 12294, 8320]
       },
       "13": {
-        "window": 35,
-        "near": 221,
-        "far": 221,
+        "window": 10,
+        "near": 18110,
+        "far": 18110,
         "air": 0,
-        "crouch": 221,
-        "steps": [12288, 12292, 12288, 12290, 8320]
+        "crouch": 18110,
+        "steps": [8224]
       },
       "16": {
         "window": 10,
@@ -129,12 +129,12 @@
       "2": "FIVE TIMES FASTER",
       "3": "SB",
       "4": "COMET RISE",
-      "6": "SKY CLEAVER",
-      "7": "FIVEFOLD REBIRTH",
+      "6": "FIVEFOLD REBIRTH",
+      "7": "RED WAKE",
       "8": "PIN 5",
       "9": "ONE to FIVE!",
       "10": "CATCH UP",
-      "13": "RED WAKE",
+      "13": "SKY CLEAVER",
       "16": "---cpu---",
       "19": "Dash F"
     }
@@ -630,7 +630,7 @@
       "probability": 88,
       "min": 0,
       "max": 295,
-      "steps": [{ "direction": 0, "command": 13, "duration": 8 }]
+      "steps": [{ "direction": 0, "command": 7, "duration": 8 }]
     },
     {
       "flags": 0,
@@ -713,7 +713,7 @@
       "probability": 34,
       "min": 0,
       "max": 158,
-      "steps": [{ "direction": 0, "command": 6, "duration": 8 }]
+      "steps": [{ "direction": 0, "command": 13, "duration": 8 }]
     },
     {
       "flags": 0,
@@ -721,10 +721,10 @@
       "min": 0,
       "max": 1400,
       "needs": "rebirth",
-      "steps": [{ "direction": 0, "command": 7, "duration": 8 }]
+      "steps": [{ "direction": 0, "command": 6, "duration": 8 }]
     }
   ],
-  "cpuStocks": { "1": 3, "2": 1, "3": 1, "16": 3, "8": 2, "7": 1 },
+  "cpuStocks": { "1": 3, "2": 1, "3": 1, "16": 3, "8": 2, "6": 1 },
   "cutInputs": [],
   "images": {},
   "ui": {

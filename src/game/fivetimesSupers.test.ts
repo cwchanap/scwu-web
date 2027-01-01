@@ -18,7 +18,7 @@ const [FASTER, PIN, COMET, NO_SUPER] = [18070, 18080, 18090, 235];
 // The supers by their keys (spec.json `game.keys`).
 const KEYS = {
   faster: { getterBeam: true },
-  rebirth: { command: 7 },
+  rebirth: { command: 6 },
   pin: { musashi: true },
   sb: { megaBeam: true },
   comet: { changeAttack: true },
@@ -502,6 +502,7 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
       for (const [keys, action] of [
         [[...single, ...finish, { punch: true }], 18120],
         [[...finish, { punch: true }], 221],
+        [[...finish, { punch: true, hitUp: true }], 221],
         [[...single, { punch: true }], 18001],
         [[forward, {}, forward], 11],
       ] as const) {
