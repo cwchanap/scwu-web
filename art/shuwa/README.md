@@ -377,12 +377,14 @@ cut from the game.
 - `opening` (optional): `{script, en}`, the EN his gauge charges to as a round opens, in place of the donor's. `script` is the
   donor's opening charge (RYUKO's is 39, 3-TIMES's 71) and `en` an even share of its steps, up to his full gauge. DELTA's is
   400, as the bosses'. It charges only where the donor's script does: not in VS single from CHAR SELECT.
-- `commands`: his command table. Entries keep the donor's numbering, because the CPU table and the shortcut keys (`commands.ts`
-  `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the inert entry
+- `commands`: his command table. Entries keep the donor's numbering unless `renumber` moves one, because the CPU table and the
+  shortcut keys (`commands.ts` `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the inert entry
   (`INERT_COMMAND`: `name "--------"`, window 10, no actions, `steps [0x2000]`, RYUKO's own entry 21), except the `swallow` entries: a removed move's entry keeps the
   donor's motion and window but no actions, and in the stances the donor's move played it ends the scan with nothing and uses the
   motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
+  `renumber` (optional) is `{donor entry: entry}` for a donor move placed in a `new` entry, so the donor's CPU rows for it follow
+  it there; the donor entry must leave `keep`, and the target must be one of `new`. Keys, `cpu` and `cpuStocks` name the final entries.
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
   `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 5 FLASH BEAM, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 ULTRA CATCH and
   16 RECHARGE; their actions are his own (226, 16000 and 16010, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278,

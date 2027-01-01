@@ -1038,15 +1038,7 @@ export function scan(
         ? fiveFinishes
         : undefined;
   const entries = entriesOf(who);
-  // Authored: FIVEFOLD REBIRTH (↓←↓→G) contains RED WAKE's ↓→G suffix.
-  const rebirthFirst = who === 'fivetimes';
-  for (let position = 0; position < entries.length; position++) {
-    const index =
-      rebirthFirst && position === 5
-        ? 6
-        : rebirthFirst && position === 6
-          ? 5
-          : position;
+  for (let index = 0; index < entries.length; index++) {
     const entry = entries[index];
     if (!entry.window) continue;
     // An entry without steps ends the scan (0x410141).

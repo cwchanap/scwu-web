@@ -1268,9 +1268,27 @@ def export_authored(fighter, folder, donors, originals=()):
     moves = {e[k] for e in entries for k in ("air", "near", "far", "crouch") if e[k]}
     # Its CPU: the donor's table without the entries that press a command whose donor move it lacks (one it gives a
     # new move, or one it does not keep), then the new moves' own entries (spec.json's and the grafted fighters').
+    # `renumber` moves a donor command into one of his new entries, so the donor's rows for it follow it there.
+    renumber = commands.get("renumber", {})
+    if (not isinstance(renumber, dict)
+            or any(not str(n).isdigit() or type(m) is not int for n, m in renumber.items())):
+        sys.exit(f"{who}'s commands.renumber is {json.dumps(renumber)}, not an object of {{donor command: his}}; refusing to export.")
+    moved = {int(n): m for n, m in renumber.items()}
+    if len(set(moved.values())) != len(moved) or any(n == m for n, m in moved.items()):
+        sys.exit(f"{who}'s commands.renumber does not move each donor command to one new one; refusing to export.")
     kept = set(commands["keep"])
-    data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
-        + spec.get("cpu", []) + graft_cpu
+    if wrong := sorted(n for n in moved if not 1 <= n <= len(entries)):
+        sys.exit(f"{who}'s commands.renumber moves {wrong}, outside the donor's command table; refusing to export.")
+    if wrong := sorted(n for n in moved if n in kept):
+        sys.exit(f"{who}'s commands.renumber moves {wrong}, which it keeps; refusing to export.")
+    if wrong := sorted(m for m in moved.values()
+                       if not 1 <= m <= len(entries) or str(m) not in commands.get("new", {}) or m in kept):
+        sys.exit(f"{who}'s commands.renumber targets {wrong}, which are not new commands of his; refusing to export.")
+    donor_cpu = []
+    for c in data["cpu"]:
+        if all(not t["command"] or t["command"] in kept or t["command"] in moved for t in c["steps"]):
+            donor_cpu.append(dict(c, steps=[dict(t, command=moved.get(t["command"], t["command"])) for t in c["steps"]]))
+    data["cpu"] = donor_cpu + spec.get("cpu", []) + graft_cpu
     data["cpu"] = gate_cpu(who, spec, data["cpu"], commands, data["stocks"])
     if missing := sorted(m for m in moves if str(m) not in scripts):
         sys.exit(f"{who}'s moves {missing} are not {donor}'s scripts; refusing to export.")

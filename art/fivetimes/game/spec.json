@@ -12,7 +12,7 @@
       ["megaBeam", 3],
       ["drill", 4],
       ["axe", 5],
-      ["iori", 6],
+      ["iori", 13],
       ["dash", 19],
       ["ex", 10],
       ["blackRush", 9]
@@ -32,7 +32,8 @@
   "stats": { "life": 400, "stocks": 5, "chip": 30, "scale": 30 },
   "opening": { "script": 71, "en": 400 },
   "commands": {
-    "keep": [4, 5, 6, 11, 12, 14, 15, 17, 18],
+    "keep": [4, 5, 11, 12, 14, 15, 17, 18],
+    "renumber": { "6": 13 },
     "new": {
       "1": {
         "window": 85,
@@ -57,6 +58,14 @@
         "air": 0,
         "crouch": 238,
         "steps": [12292, 12290, 12292, 12290, 8208]
+      },
+      "6": {
+        "window": 10,
+        "near": 18110,
+        "far": 18110,
+        "air": 0,
+        "crouch": 18110,
+        "steps": [8224]
       },
       "7": {
         "window": 50,
@@ -91,12 +100,12 @@
         "steps": [12288, 12292, 12288, 12294, 8320]
       },
       "13": {
-        "window": 10,
-        "near": 18110,
-        "far": 18110,
-        "crouch": 18110,
+        "window": 35,
+        "near": 221,
+        "far": 221,
         "air": 0,
-        "steps": [8224]
+        "crouch": 221,
+        "steps": [12288, 12292, 12288, 12290, 8320]
       },
       "16": {
         "window": 10,
@@ -120,12 +129,12 @@
       "2": "FIVE TIMES FASTER",
       "3": "SB",
       "4": "COMET RISE",
-      "6": "RED WAKE",
+      "6": "SKY CLEAVER",
       "7": "FIVEFOLD REBIRTH",
       "8": "PIN 5",
       "9": "ONE to FIVE!",
       "10": "CATCH UP",
-      "13": "SKY CLEAVER",
+      "13": "RED WAKE",
       "16": "---cpu---",
       "19": "Dash F"
     }
@@ -621,7 +630,7 @@
       "probability": 88,
       "min": 0,
       "max": 295,
-      "steps": [{ "direction": 0, "command": 6, "duration": 8 }]
+      "steps": [{ "direction": 0, "command": 13, "duration": 8 }]
     },
     {
       "flags": 0,
@@ -704,7 +713,7 @@
       "probability": 34,
       "min": 0,
       "max": 158,
-      "steps": [{ "direction": 0, "command": 13, "duration": 8 }]
+      "steps": [{ "direction": 0, "command": 6, "duration": 8 }]
     },
     {
       "flags": 0,

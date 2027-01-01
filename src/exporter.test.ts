@@ -5312,6 +5312,7 @@ describe("5-TIMES's authored export", () => {
     chip: number;
     scale: number;
     resultScripts: Record<string, string>;
+    cpu: { steps: { command: number }[] }[];
     scripts: Record<
       string,
       { events: (Event & Record<string, unknown> & { t: number })[] }
@@ -5428,17 +5429,19 @@ describe("5-TIMES's authored export", () => {
       [3, 'SB', 238],
       [16, '---cpu---', 18090],
       [4, 'COMET RISE', 233],
-      [6, 'RED WAKE', 221],
+      [6, 'SKY CLEAVER', 18110],
       [7, 'FIVEFOLD REBIRTH', 18120],
       [10, 'CATCH UP', 18001],
       [19, 'Dash F', 11],
       [8, 'PIN 5', 18080],
       [9, 'ONE to FIVE!', 18020],
-      [13, 'SKY CLEAVER', 18110],
+      [13, 'RED WAKE', 221],
     ] as const)
       expect(mine[entry - 1]).toMatchObject({ name, near });
     expect(mine[3].steps).toEqual(entries(donor)[3].steps);
-    expect(mine[5].steps).toEqual(entries(donor)[5].steps);
+    expect(mine[12].steps).toEqual(entries(donor)[5].steps);
+    // RED WAKE's donor CPU row follows it to entry 13 in its original slot.
+    expect(data.cpu[18].steps[0].command).toBe(13);
 
     const events = (key: string, op: string) =>
       data.scripts[key].events.filter((e) => e.op === op);

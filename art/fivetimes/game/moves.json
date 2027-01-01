@@ -1426,7 +1426,7 @@
         { "t": 15, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
         { "t": 15, "op": "sound", "index": 57, "gain": 0.27 },
         { "t": 19, "op": "color" },
-        { "t": 26, "op": "variable", "index": 13 },
+        { "t": 19, "op": "variable", "index": 13 },
         { "t": 31, "op": "pulse", "life": 6 },
         { "t": 31, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
         { "t": 31, "op": "sound", "index": 57, "gain": 0.27 },
