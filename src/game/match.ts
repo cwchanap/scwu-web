@@ -4280,6 +4280,10 @@ export class Match {
     if (gate?.enChargeActions.has(index) && (!this.driven(f) || this.br))
       return false;
     if (!ok(LEVELS[f.who][index], index)) return false;
+    // Authored: once CATCH UP or ONE is entered, its motion is used up. Its
+    // ↓← plus a later RED WAKE would otherwise spell FIVEFOLD REBIRTH (↓←↓→G).
+    if (f.who === 'fivetimes' && (index === 18001 || index === 18020))
+      history.fill(history[history.length - 1] & 0x3f0, 0, history.length - 1);
     // Authored (HPA-1357): marked first, as the move's first tick spawns its
     // objects, and an entry into another action clears it.
     superPressed(f, index);

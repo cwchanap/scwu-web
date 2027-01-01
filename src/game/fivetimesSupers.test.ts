@@ -517,6 +517,38 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
     },
   );
 
+  it.each([
+    ['CATCH UP feint', 18003, { punch: true }, 22, 300],
+    ['whiffed ONE', 18020, { kick: true }, 35, 900],
+  ] as const)(
+    'does not read RED WAKE after %s as REBIRTH',
+    (_, started, finish, wait, gap) => {
+      const { match, one } = fight(gap);
+      // The wait puts RED WAKE at the first move's end, while its ↓← is
+      // still inside REBIRTH's 50-tick window.
+      const motion = (back: boolean, end: Input): Input[] => [
+        { crouch: true },
+        { crouch: true },
+        back ? { left: true } : { right: true },
+        back ? { left: true } : { right: true },
+        end,
+      ];
+      const played: unknown[] = [];
+      const step = (input: Input = {}) => {
+        match.step(input, {});
+        if (played.at(-1) !== playing(one)) played.push(playing(one));
+      };
+      for (const input of motion(true, finish)) step(input);
+      for (let t = 0; t < wait; t++) step();
+      for (const input of motion(false, { punch: true })) step(input);
+      for (let t = 0; t < 5; t++) step();
+      expect(played).toContain(started);
+      expect(played.indexOf(221)).toBeGreaterThan(played.indexOf(started));
+      expect(played).not.toContain(18120);
+      expect(one.stock).toBe(3);
+    },
+  );
+
   it.each([0, 1, 2, 3, 4])(
     'consumes %i copies for five pulses after the casting flash',
     (copies) => {
