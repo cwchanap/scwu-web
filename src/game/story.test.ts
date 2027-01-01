@@ -199,7 +199,8 @@ describe('story runner', () => {
       'saiba',
       'skybridge',
       -1,
-      [[7, [178, 180, 181, 194, 200, 19005, 19006, 19007]]],
+      // SAIBA uses FEAR NOT and CYFLASH and still completes both chains.
+      [[15, [178, 180, 181, 194, 200, 19005, 19006, 19007, 19040, 19030]]],
     ],
   ] as const)(
     'opens %s against CPU %s, then DELTA',
