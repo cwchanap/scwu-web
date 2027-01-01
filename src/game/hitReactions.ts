@@ -27,7 +27,8 @@ export function hitReaction(f: Fighter, base: Pose) {
         0,
         who,
       );
-      return show(pose, (evenHit ? 4 : -7) * kick, -9 * kick, -4 * kick);
+      const pulse = saiba ? 1.4 * kick : kick;
+      return show(pose, (evenHit ? 4 : -7) * pulse, -9 * pulse, -4 * pulse);
     }
     case 'hit':
     case 'hitHeavy':
@@ -53,7 +54,7 @@ export function hitReaction(f: Fighter, base: Pose) {
           animationFrame('airHit', 0, who),
           (saiba ? -12 : 11) * recoil,
           (saiba ? -20 : 0) - 10 * recoil,
-          -(heavy ? 21 : 7) * lift - (saiba ? 0 : 5 * recoil),
+          -(heavy ? 21 : saiba ? 14 : 7) * lift - (saiba ? 0 : 5 * recoil),
         );
       }
       const lean = (heavy ? 15 : 6) * recoil;

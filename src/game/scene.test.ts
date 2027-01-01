@@ -667,19 +667,46 @@ describe('SAIBA and DELTA skills', () => {
     expect(move(19051, 188).shade).toBe(0);
   });
 
-  it('grows COSMO NOVA around its centre behind SAIBA until it becomes active', () => {
+  it.each([1, -1] as const)(
+    'keeps COSMO NOVA below the HUD and centred on the live shot facing %i',
+    (dir) => {
+      const { move, shot } = skillFrames('saiba', dir);
+      const centre = [320 + dir * 128, -266];
+      expect(move(19045, 50).lights).toContainEqual(centre);
+      expect(GROUND + (centre[1] - 75) * ART_SCALE).toBeGreaterThan(90);
+      expect(move(19045, 100).lights).toHaveLength(0);
+      const charge = shot(19142, 0);
+      const active = shot(19142, 14);
+      expect(charge.sprite.depth).toBe(depthOf(16, 0));
+      expect(active.sprite.depth).not.toBe(depthOf(16, 0));
+      expect(charge.sprite.scale).toBeLessThan(active.sprite.scale);
+      for (const t of [0, 7, 14, 21]) {
+        const fraction = Math.max(0, 1 - t / 14);
+        const x = 480 + dir * 128 * fraction,
+          y = -120 + 99 * fraction;
+        const { sprite, lights } = shot(19142, t);
+        expect(sprite).toMatchObject({ x: x * ART_SCALE, y: y * ART_SCALE });
+        expect(lights).toContainEqual([x, y]);
+      }
+    },
+  );
+
+  it('opens OVERSHADOW only while armed and trails feathers on a successful vault', () => {
+    const { move } = skillFrames('saiba', -1);
+    expect(move(19025, 0).rings[0].slice(0, 2)).toEqual([256, -128]);
+    expect(move(19025, 39).lights).toHaveLength(1);
+    expect(move(19025, 40).rings).toHaveLength(0);
+    expect(move(19026, 8).strokes.length).toBeGreaterThan(0);
+    expect(move(19027, 5).lights).toContainEqual([226, -112]);
+  });
+
+  it('builds fire around the AKASHIC seal and clears it on early release', () => {
     const { move, shot } = skillFrames('saiba');
-    expect(move(19045, 50).lights).toContainEqual([320, -365]);
-    expect(move(19045, 100).lights).toHaveLength(0);
-    const charge = shot(19142, 0);
-    const active = shot(19142, 14);
-    expect(charge.sprite.depth).toBe(depthOf(16, 0));
-    expect(active.sprite.depth).not.toBe(depthOf(16, 0));
-    expect(charge.sprite.scale).toBeLessThan(active.sprite.scale);
-    for (const frame of [charge, active]) {
-      expect(frame.sprite).toMatchObject({ x: 720, y: -180 });
-      expect(frame.lights).toContainEqual([480, -120]);
-    }
+    expect(move(19031, 60).strokes).not.toEqual(move(19031, 30).strokes);
+    expect(move(19032, 0).rings).toHaveLength(0);
+    expect(shot(19122, 110).sprite.scale).toBeGreaterThan(
+      shot(19122, 90).sprite.scale,
+    );
   });
 
   it.each([1, -1] as const)(
@@ -1110,6 +1137,18 @@ describe('DELTA visual feedback', () => {
     };
     return { scene, draw };
   };
+
+  it('raises the whole hit count above SAIBA during the second punch', () => {
+    const m = new Match('practice', false, 3, ['delta', 'saiba']);
+    const [delta, saiba] = m.fighters;
+    saiba.x = delta.x + 115;
+    const { draw } = voltekka(m);
+    for (let t = 0; t < 44; t++) m.step({ punch: t === 0 || t === 14 }, {});
+    const group = draw().filter(({ e }) => e.glyphOf?.victim === saiba);
+    expect(group).toHaveLength(2);
+    for (const { sprite } of group)
+      expect(sprite.y).toBeLessThan(GROUND - 240 * ART_SCALE);
+  });
 
   it('shows a single 25-hit label when 5-TIMES’s copies finish', () => {
     const m = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
