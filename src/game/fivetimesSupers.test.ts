@@ -1124,6 +1124,33 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     expect(two.maxHp - two.hp).toBe(200);
   });
 
+  it('keeps the shockwave for an enemy who enters after a DELTA who learned COMET turned it aside', () => {
+    const { match, one, two } = fight();
+    one.x = 1370;
+    two.x = 1570;
+    run(match, 2);
+    const delta = match.summon('delta', -1)!;
+    const late = match.summon('ryuko', -1)!;
+    match.cpus.fill(null, 2);
+    for (let t = 0; t < 200; t++) {
+      const [wave] = objects(match, 18112);
+      if (playing(one) === 18091 && one.age === 68) {
+        delta.x = one.x - 150;
+        late.x = one.x - 730;
+        delta.memory = {
+          slots: [{ who: 'fivetimes', entry: one.entry, count: 2, met: 1 }],
+          met: 1,
+          burnt: 0,
+          recall: 0,
+        };
+      }
+      if (wave?.age === 1) late.x = wave.x - 350;
+      match.step(t ? {} : KEYS.comet, {});
+    }
+    expect(delta.maxHp - delta.hp).toBe(0);
+    expect(late.maxHp - late.hp).toBe(240);
+  });
+
   it.each([-1, 1])(
     'hits each bystander five times for 48, sparing allies and distant foes (direction %i)',
     (direction) => {
