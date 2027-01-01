@@ -5877,14 +5877,14 @@ export const GUIDES_DATA = {
         rows: [
           {
             name: 'CYFLASH',
-            damage: '110',
+            damage: '140',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'A ring sweeps downwind for 110 damage. It reaches only 70 px upwind. She is vulnerable during startup.',
+            desc: 'A ring sweeps downwind and deals 42 damage through guard. It reaches only 70 px upwind. She is vulnerable during startup.',
             cost: 1,
           },
           {
             name: 'AKASHIC BUSTER',
-            damage: '20 + 40 + 70 = 130',
+            damage: '30 + 50 + 80 = 160',
             input:
               '<span class="motion">↓←↓←</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd>',
             desc: 'Cut a circle, send a fire bird downwind, then dive into it. Press again to advance early or wait 1.5 seconds per step.',
@@ -5892,7 +5892,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'FEAR NOT',
-            damage: '20',
+            damage: '120',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
             desc: 'After 0.6 seconds, daze grounded foes for 1.2 seconds within 300 px downwind or 150 px upwind. Guarding fails. Jump to escape.',
             cost: 2,

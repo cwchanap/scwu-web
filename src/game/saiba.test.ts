@@ -953,7 +953,7 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
     expect(grab.hits).toEqual([]);
   });
   it.each([
-    ['DFDFG', 110],
+    ['DFDFG', 140],
     ['DFDFH', 260],
     ['DFH', 14],
   ] as const)(
@@ -1069,7 +1069,7 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
     expect(cuts.hits).toEqual([4, 5, 9]);
     const flash = cast('DFDFG', side);
     flash.wait(180, guard);
-    expect(flash.hits).toEqual([33]);
+    expect(flash.hits).toEqual([42]);
   });
   it('takes 90 through guard with a nova', () => {
     const { wait, hits } = cast('DFDFH', side);
@@ -1087,14 +1087,14 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       }
       wait(400);
       expect(moves).toEqual(expect.arrayContaining([19031, 19032, 19033]));
-      expect(hits).toEqual([20, 40, 70]);
+      expect(hits).toEqual([30, 50, 80]);
     }
   });
   it('lets the opponent guard an automatic dive after the bird releases them', () => {
     const { tick, hits } = cast('DBDBG', side, 130);
     for (let t = 0; t < 400 && hits.length < 3; t++)
       tick('', { guard: hits.length === 2 });
-    expect(hits).toEqual([20, 40, 21]);
+    expect(hits).toEqual([30, 50, 24]);
   });
   it('dazes through guard to 300 source px downwind and 150 upwind, only on the floor', () => {
     for (const upwind of [false, true]) {
@@ -1102,7 +1102,7 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       for (const gap of [edge, edge + 2]) {
         const { wait, hits, other } = cast('DBDBH', side, gap, upwind);
         wait(62, { guard: true });
-        expect(hits).toEqual(gap === edge ? [20] : []);
+        expect(hits).toEqual(gap === edge ? [120] : []);
         if (gap === edge)
           expect(other).toMatchObject({ action: 'dazed', stunTicks: 120 });
       }

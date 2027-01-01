@@ -306,9 +306,9 @@ The wind arrow decides which way the attack travels when the move begins. Turnin
 | KURO · SHIRO · BOTH | ↓→H, H, H   | 0      | Guard low against black and high against white. Each deals 14 and travels 420 px downwind. If either hits, both cling for 0.7 s and deal 20.            |
 | ADVENT              | F or ↓↓H    | 0      | Clip the opponent for 12 on the way out, then plunge for 26 at the shaft of light on the upwind side.                                                   |
 | OVERSHADOW          | →↓←H        | 0      | For 0.4 s a strike sends her over the attacker for a 28-point knockdown. Throws and shots beat it.                                                      |
-| CYFLASH             | ↓→↓→G       | 1      | A ring deals 110 across the stage downwind and reaches 70 px upwind.                                                                                    |
-| AKASHIC BUSTER      | ↓←↓←G, G, G | 1      | Circle, bird and dive deal 20, 40 and 70. Each step follows after 1.5 s. Press G early to dive during the bird’s 0.5 s hold before they can guard.      |
-| FEAR NOT            | ↓←↓←H       | 2      | After 0.6 s, deal 20 and daze grounded opponents for 1.2 s, 300 px downwind or 150 px upwind. Jump to escape.                                           |
+| CYFLASH             | ↓→↓→G       | 1      | A ring deals 140 across the stage downwind and reaches 70 px upwind.                                                                                    |
+| AKASHIC BUSTER      | ↓←↓←G, G, G | 1      | Circle, bird and dive deal 30, 50 and 80. Each step follows after 1.5 s. Press G early to dive during the bird’s 0.5 s hold before they can guard.      |
+| FEAR NOT            | ↓←↓←H       | 2      | After 0.6 s, deal 120 and daze grounded opponents for 1.2 s, 300 px downwind or 150 px upwind. Jump to escape.                                          |
 | COSMO NOVA          | ↓→↓→H       | 3      | Rise invincibly and send a 220 px nova downwind for 260 or 90 through guard. She lands open for 0.8 s.                                                  |
 | SANCTUS             | GG→HG       | 3      | Catch a grounded opponent anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 60, 60, 90 and 40, leaving them downwind. |
 

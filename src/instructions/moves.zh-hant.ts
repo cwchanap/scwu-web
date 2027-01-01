@@ -2780,7 +2780,7 @@ const text: GuideText = {
         'Supers & system': {
           CYFLASH: {
             name: 'CYFLASH',
-            desc: '光環順風橫掃，造成110傷害。逆風方向只觸及70 px，起手時有破綻。',
+            desc: '光環順風橫掃，防禦時削血 42。逆風方向只觸及70 px，起手時有破綻。',
           },
           'AKASHIC BUSTER': {
             name: 'AKASHIC BUSTER',
