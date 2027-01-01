@@ -478,9 +478,10 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
     !full ||
     full.paying ||
     full.ticks > 0 ||
-    // A late catch or OVERHEAD SLAM can leave the opponent down. Wait for
-    // the rise. The expired timer grants no extra catches.
+    // Wait for the opponent to land and rise after a catch, VAULT or
+    // OVERHEAD SLAM. The expired timer grants no extra catches.
     other?.action === 'sweep' ||
+    other?.action === 'launchUp' ||
     other?.action === 'launchDown' ||
     other?.action === 'slamBounce' ||
     other?.action === 'bounceDown' ||

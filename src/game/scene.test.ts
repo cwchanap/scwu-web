@@ -25,7 +25,7 @@ import { type SkillEffects, olderCount } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import type { InputStream } from './input';
-import { ART_SCALE } from './characters';
+import { armourOf, ART_SCALE } from './characters';
 import { animationDuration, animationFrame } from './animations';
 import type { ObjectKey } from './animations';
 import { fighterPose, FIGHTER_Z } from './matchActors';
@@ -579,7 +579,15 @@ describe('SAIBA and DELTA skills', () => {
       expect(move(17181, 116).lights.every(([, y]) => y < -170)).toBe(true);
       for (const hit of [157, 207, 257]) {
         expect(move(17181, hit - 1).lights).not.toContainEqual([grip, -236]);
-        expect(move(17181, hit).lights).toContainEqual([grip, -236]);
+        const frame = move(17181, hit);
+        expect(frame.lights).toContainEqual([grip, -236]);
+        // At contact Delta crosses the grip. The seven trails should start
+        // under his body and run opposite the direction of this pass.
+        const direction = hit === 207 ? -facing : facing;
+        for (const [x1, , x2, , tip] of frame.strokes.slice(0, 7)) {
+          expect(Math.abs((x1 + x2) / 2 - grip)).toBeLessThan(30);
+          expect((tip - grip) * direction).toBeLessThan(0);
+        }
       }
       expect(move(17181, 390).lights).toContainEqual([320 - facing * 54, -232]);
       expect(move(17181, 422).lights).toContainEqual([320 + facing * 135, -68]);
@@ -10256,6 +10264,28 @@ describe('achievement fact delivery (HPA-771)', () => {
       [{ type: 'match-won', mode: 'team' }],
     );
   });
+});
+
+it('keeps DELTA’s BLASTER armour on both get-up reaction drawings', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  scene.reset('practice');
+  view.match = new Match('practice', false, 3, ['delta', 'ryuko']);
+  const f = scene.match.fighters[0];
+  view.paused = true;
+  f.action = 'getUp';
+  f.armour = 1;
+  for (const age of [11, 21, 22, 29]) {
+    f.age = age;
+    scene.update(0, 10);
+    // The reaction holds the planted pose through tick 21.
+    const plain = animationFrame('getUp', age < 22 ? 12 : 24, 'delta').image;
+    const twin = armourOf('delta')!.twins[plain][0];
+    const sprite = (view.sprites as Phaser.GameObjects.Image[])[0];
+    expect(sprite.texture).toContain('delta-' + twin);
+  }
 });
 
 it('draws an armour flash over its fighter and hides it under a screen', () => {

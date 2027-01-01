@@ -234,6 +234,43 @@ describe.each([0, 1] as const)(
         }
       });
 
+      it.each([0, 1])(
+        'keeps a forward walk out of the counter motions with %i stock',
+        (stock) => {
+          for (const [keys, move] of [
+            ['d f f+H', 17030],
+            ['d b b+H', 17016],
+          ] as const) {
+            for (const gap of [0, 8]) {
+              const d = duel(side, 400);
+              d.f.stock = stock;
+              d.run(30, () => ({ [d.toward]: true }));
+              d.run(gap);
+              for (const input of motion(keys, side)) d.step(input);
+              expect(playing(d.f), keys).toBe(move);
+              expect(d.f.stock).toBe(stock);
+            }
+          }
+        },
+      );
+
+      it('accepts a deliberate forward tap for either counter after walking', () => {
+        for (const [last, move] of [
+          ['b', 17064],
+          ['f', 17180],
+        ] as const) {
+          const d = duel(side, 400);
+          d.run(30, () => ({ [d.toward]: true }));
+          d.run(15);
+          for (const key of ['f', 'd', last]) {
+            const input = motion(key, side)[0];
+            d.run(8, () => input);
+          }
+          d.step({ kick: true });
+          expect(playing(d.f)).toBe(move);
+        }
+      });
+
       it('keeps a walk out of the next explicit command', () => {
         for (const [command, move] of [
           [15, 17030],
@@ -1150,6 +1187,17 @@ describe.each([0, 1] as const)(
         const rise = rows.filter((r) => r.victim === 'getUp').at(-1)!.t;
         expect(first(rows, (r) => r.action === PAYBACK)).toBeGreaterThan(rise);
         expect(losses(rows).map(([, hp]) => hp)).toEqual([22, 22, 36, 140]);
+      });
+
+      it('waits for VAULT’s launch and recovery before automatic PAYBACK', () => {
+        const d = duel(side);
+        recall(d);
+        d.run(465);
+        const rows = trace(d, 360, at(0, { hitUp: true }));
+        expect(rows.some((r) => r.victim === 'launchUp')).toBe(true);
+        const rise = rows.filter((r) => r.victim === 'getUp').at(-1)!.t;
+        expect(first(rows, (r) => r.action === PAYBACK)).toBeGreaterThan(rise);
+        expect(losses(rows).map(([, hp]) => hp)).toEqual([15, 140]);
       });
 
       it('waits out the knockdown from a last-second catch before automatic PAYBACK', () => {
