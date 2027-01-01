@@ -187,40 +187,44 @@ describe('story runner', () => {
       'fivetimes',
       'space',
       1,
-      // This opening reaches SB, CATCH UP and PIN 5 before the full five-step chain.
-      87,
-      [238, 18080, 18001, 18020, 18030, 18040, 18050, 18060],
+      // PIN 5's two-stock cost makes one opening too short to show it with
+      // CATCH UP: sample both signatures in real CPU openings.
+      [
+        [66, [238, 18080, 18020, 18030, 18040, 18050, 18060]],
+        [56, [18001]],
+      ],
     ],
     [
       'fivetimes',
       'saiba',
       'skybridge',
       -1,
-      7,
-      [178, 180, 181, 194, 200, 19005, 19006, 19007],
+      [[7, [178, 180, 181, 194, 200, 19005, 19006, 19007]]],
     ],
   ] as const)(
     'opens %s against CPU %s, then DELTA',
-    (who, rival, stage, wind, seed, attacks) => {
+    (who, rival, stage, wind, samples) => {
       const story = new Story(who);
       expect(story.next()).toEqual({ kind: 'demo', demo: 3 });
       const first = story.next();
       if (first.kind !== 'battle') throw new Error('expected a duel');
       expect(story.retry()).toEqual(first);
-      const match = Match.story(who, first.battle, seed);
-      expect(match.stage).toBe(stage);
-      expect(match.wind.dir).toBe(wind);
-      expect(match.fighters.map((f) => f.who)).toEqual([who, rival]);
-      // A real CPU against a standing player should reach the signature
-      // attacks, including the end of the chain, without forced commands.
-      const cpu = match.fighters[1];
-      const seen = new Set<number>();
-      for (let t = 0; t < 5000 && !match.winner; t++) {
-        match.step();
-        if (cpu.action === 'script') seen.add(Number(cpu.branch));
+      for (const [seed, attacks] of samples) {
+        const match = Match.story(who, first.battle, seed);
+        expect(match.stage).toBe(stage);
+        expect(match.wind.dir).toBe(wind);
+        expect(match.fighters.map((f) => f.who)).toEqual([who, rival]);
+        // A real CPU against a standing player should reach the signature
+        // attacks, including the end of the chain, without forced commands.
+        const cpu = match.fighters[1];
+        const seen = new Set<number>();
+        for (let t = 0; t < 5000 && !match.winner; t++) {
+          match.step();
+          if (cpu.action === 'script') seen.add(Number(cpu.branch));
+        }
+        expect([...seen]).toEqual(expect.arrayContaining([...attacks]));
+        expect(match.winner).toBe('opponent');
       }
-      expect([...seen]).toEqual(expect.arrayContaining([...attacks]));
-      expect(match.winner).toBe('opponent');
       const route = scenarioOf(who);
       const next = Match.story(who, route[3] as Battle);
       expect(next.stage).toBe('spacenight');
