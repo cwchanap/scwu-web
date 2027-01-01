@@ -357,11 +357,13 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
   return matches.get(key)!;
 };
 // RYUKO draws out the calm chains and SAIBA presses him into BLASTER.
-// SAIBA also draws out PAYBACK. REAR triggers CROSS GUARD and GON
+// SAIBA draws out FLASHBACK and ECHO in BLASTER on seed 1 and PAYBACK on seed 2.
+// REAR triggers CROSS GUARD and GON
 // triggers SKY BREAK, so the sample includes both counterattacks.
 // FLASHBACK has its own tests with and without a learned shard.
 const opponents = [
   ['ryuko', 1],
+  ['saiba', 1],
   ['saiba', 2],
   ['dora', 2],
   ['astroman', 1],
@@ -419,6 +421,7 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
         // CRASH INTRUDE, BLASTER VOLTEKKA and ECHO, the skills and the chains.
         ...PRESSED.crash,
         ...PRESSED.blaster,
+        ...PRESSED.flashback,
         ...PRESSED.echo,
         ...PRESSED.lance,
         ...PRESSED.lunge.slice(0, 1),

@@ -537,14 +537,14 @@ that is in one folder only.
 
 ### His supers, the burn, FULL RECALL and PAYBACK (`moves.json` and `spec.json`, HPA-1010 part 1)
 
-Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK ↓←↓←H, FULL RECALL ↓→↓→H; `levels` 41 and window 50 as the cast's,
+Two supers and a shard special, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK ↓←↓←H, FULL RECALL ↓→↓→H; levels 41, 31 and 41 with a 50-tick input window,
 17110/17120/17130 each for near, far and crouching) and the moves they enter, all authored (`docs/evidence.md`, "DELTA's supers"):
 
 - No refusal move: a command that cannot start is refused by the `veto` events its move opens with (`match.ts`, `command`): VOLTEKKA and
   FLASHBACK while a recall runs (variable 100 above 0), FLASHBACK with no learned shard (99 below 1), FULL RECALL when it does nothing
   (101 below 1: out of time, at or below its life mark), LANCE WALL while a recall runs or in BLASTER. A refused command enters nothing.
 - 17110 VOLTEKKA fires on tick 0 for one stock. The 15 guardable pulses span x 0–728 and fire every two ticks from 0 through 28 for 10 each or 4 through guard. The beam ends on tick 30. The fighter clock keeps the beam attached to the chest crystal even through a first-tick block that pauses the spawned flare, tiles and tip (17111–17113) before their first frame. The firing pose protects him through tick 44. The plates then close over 40 vulnerable ticks.
-- 17120 FLASHBACK spends learned shards and no stock. After the flash and 40 ticks of preparation, each learned shard adds a cut for 50 damage or 20 through guard. Each cut turns to the target, shows the shard name and dashes through. 17121 ends the move after one or two cuts. Three cuts is the limit.
+- 17120 FLASHBACK spends learned shards and no stock. After 40 interruptible ticks of preparation, each learned shard adds a cut for 50 damage or 20 through guard. Each cut turns to the target, shows the shard name and dashes through. 17121 ends the move after one or two cuts. Three cuts is the limit.
 - 17180 SKY BREAK (entry 10, →↓→H) spends one stock and burns held shards. Delta crouches, spins the lance, plants it and raises the tip. The stance catches a melee strike on ticks 0–59 and recovers for 32 ticks on a miss. A catch enters 17181, a 500-tick invulnerable hold. The thrust, launch, three passes, two crystal strikes and final dive deal 20 each on ticks 24, 70, 157, 207, 257, 300, 342 and 422.
 - 17064 CROSS GUARD (entry 7, →↓←H) needs no stock or shards. He crouches, splits his lance and crosses the blades at his grip. `memory.parry` names the stance, its 24 active ticks and the immediate 45-damage answer (17065). Only the caught attacker takes the hit on tick 0. He thrusts with both halves, opens his arms and snaps the lance together. The afterimage holds the crossed pose during hit-stop. The contact spark drives both curved cuts, so their intersection follows the actual hit at either facing. FULL RECALL uses the same answer for melee strikes beyond RIPOSTE’s reach. When time expires during a knockdown, automatic PAYBACK waits for the opponent to rise.
 - 17130 FULL RECALL: `recall-1` 20 ticks and `recall-2` 30 with no body box (invulnerable); the donor's super flash (`spawn` 374 and the
@@ -610,8 +610,7 @@ The effects of `fx/` that his moves draw, each an `own` object with no box: the 
 behind him), 17072 (the halves crossed) and 17073 (one half), the join's spark 17074, the streaks 17075 and 17076 (behind him),
 CRASH INTRUDE's trails 17053 and 17054, its speed lines 17055 and its landing 17056 and ECHO's ring 17171.
 A slash is placed (`flags` 5, or 4 to draw it behind him) on the strike's first tick, not made to follow him (37, 36): one that
-follows waits out the hit pause and shows late. VOLTEKKA, ECHO and SKY BREAK spawn RYUKO’s flash 371 behind both fighters on the stock payment. The stage fades back with the flash, so even ECHO’s four-tick pose shows the full effect without stopping play. FLASHBACK and BLASTER VOLTEKKA open with the cast's super flash,
-50 ticks, so every tick of theirs after the first is 50 later than the times in `docs/evidence.md`, "DELTA's supers".
+follows waits out the hit pause and shows late. VOLTEKKA, ECHO and SKY BREAK spawn RYUKO’s flash 371 behind both fighters on the stock payment. The stage fades back with the flash, so even ECHO’s four-tick pose shows the full effect without stopping play. BLASTER VOLTEKKA opens with a 50-tick super flash. FLASHBACK starts without a flash or pause.
 
 ### The shards on the HUD (HPA-1009 part 3)
 
@@ -645,4 +644,4 @@ The 33 clips (`game/sound/`: 16 effects and 17 voice clips; `sound/README.md` ha
 
 ### Limitations
 
-His voice and effects are his own ("His sounds" above); TEAM VS is a later ticket (story mode and B.R. came on 25 Dec 2026, with the fifth boss). His skills, supers (VOLTEKKA, FLASHBACK, FULL RECALL with the burn and PAYBACK), the crack, BLASTER, BLASTER VOLTEKKA and ECHO are in, and so are his CPU, his seat, his home stage and his guide page (HPA-1011, above).
+His voice and effects are his own ("His sounds" above); TEAM VS is a later ticket (story mode and B.R. came on 25 Dec 2026, with the fifth boss). His skills including FLASHBACK, supers (VOLTEKKA, FULL RECALL with the burn and PAYBACK), the crack, BLASTER, BLASTER VOLTEKKA and ECHO are in, and so are his CPU, his seat, his home stage and his guide page (HPA-1011, above).

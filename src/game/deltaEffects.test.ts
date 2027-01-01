@@ -132,7 +132,7 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     ['its drop back in', 17033, [17055]],
     ['RIPOSTE', 17060, [17075]],
     ['VOLTEKKA', 17110, [17111, 17112, 17113]],
-    ['FLASHBACK', 17120, [371, 17070, 17075]],
+    ['FLASHBACK', 17120, [17070, 17075]],
     ['BLASTER VOLTEKKA', 17160, [374]],
     ['ECHO', 17170, [17171]],
   ] as const)('%s draws its own', (_, key, wanted) => {
@@ -164,27 +164,22 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     expect(drawn).toBe(true);
   });
 
-  it.each([
-    ['FLASHBACK', 17120],
-    ['BLASTER VOLTEKKA', 17160],
-  ] as const)(
-    '%s opens with the cast’s super flash, the opponent held and himself out of reach through it',
-    (_, key) => {
-      const { match, f, other } = duel(side);
-      f.stock = f.maxStock;
-      enter(match, f, key);
-      match.step({});
-      const press = { punch: true };
-      for (let t = 1; t < 50; t++) {
-        const input = t % 2 ? press : {};
-        match.step(...((side ? [input, {}] : [{}, input]) as [object, object]));
-        expect(playing(f)).toBe(key);
-        expect(other.action, `tick ${t}`).toBe('idle');
-        if (f.age < 50)
-          expect(hurtboxes(playing(f) as number, f.age, 'delta')).toEqual([]);
-      }
-    },
-  );
+  it('BLASTER VOLTEKKA opens with a protected super flash that holds the opponent', () => {
+    const key = 17160;
+    const { match, f, other } = duel(side);
+    f.stock = f.maxStock;
+    enter(match, f, key);
+    match.step({});
+    const press = { punch: true };
+    for (let t = 1; t < 50; t++) {
+      const input = t % 2 ? press : {};
+      match.step(...((side ? [input, {}] : [{}, input]) as [object, object]));
+      expect(playing(f)).toBe(key);
+      expect(other.action, `tick ${t}`).toBe('idle');
+      if (f.age < 50)
+        expect(hurtboxes(playing(f) as number, f.age, 'delta')).toEqual([]);
+    }
+  });
 
   it.each([
     ['VOLTEKKA', 1, 17110],
