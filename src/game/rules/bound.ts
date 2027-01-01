@@ -21,7 +21,8 @@ import type { Effect, Fighter } from '../matchTypes';
 // timed state instead (rules/timed.ts; SPIRAL ON's aura): it is gone from the
 // step after the state ends, a freeze that holds the object too, since the
 // hold skips its own script, which is what would otherwise end it, while the
-// state, and the lenses the scene draws from it, end on their tick.
+// state, and the lenses the scene draws from it, end on their tick. Over a
+// counted state's last second it blinks with those lenses (timedHidden).
 
 const binding = new WeakMap<readonly ScriptEvent[], Bind | null>();
 

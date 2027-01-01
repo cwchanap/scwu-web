@@ -9,6 +9,14 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 ## Game art
 
+The VS cut-in uses the selected palette for both the portrait and the fighter.
+`src/game/commanderCutIn.ts` draws the card. VS, Story and B.R. share the stage
+entrance in `game/moves.json` (18130). The setup scripts hand off after spawning
+the usual charge. The zero-life lower bound sends every entrant through the same
+208 ticks. `commanderHeight` in `src/game/matchActors.ts` positions both the
+fighter and the light column in `src/game/skillEffects.ts`. The axe lands at
+tick 60. He holds it high for his line at tick 87 and salutes at tick 154.
+
 - `game/ui/` contains the VS card's portrait (214 × 219), cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
   and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
   Apply the schemes to the portrait, the new poses and the accented shared poses. Keep the other UI and

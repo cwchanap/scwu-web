@@ -36,6 +36,7 @@ export const CPU_NEEDS = [
   'lowLife',
   'untimed',
   'wake',
+  'rebirth',
   'learned',
   'br',
   'brCrowd',
@@ -60,6 +61,7 @@ export interface CpuSight {
   learned?: number;
   br?: boolean;
   crowd?: boolean;
+  rebirth?: boolean;
   dark?: boolean;
   // The way the stage's wind blows: -1 left, 1 right, 0 or absent none.
   wind?: number;
@@ -103,6 +105,8 @@ export function needMet(
       return self.hp > 0 && self.hp <= sight.lifeLine && !self.timed;
     case 'untimed':
       return !self.timed;
+    case 'rebirth':
+      return !!sight.rebirth;
     case 'wake':
       return wakeBehind(self, target) >= WAKE_CROSSING;
     case 'downwind':

@@ -326,10 +326,10 @@ cut from the game.
   the exporter finds in the donor's select programs (`nameImage`: RYUKO's 464). The exporter is the one check of them:
   `src/game/authored.ts` reads the file as it is.
   - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
-    (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, BARRIER (15) on
+    (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, ULTRA CATCH (15) on
     F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) and FLASH BEAM (5) are motion only. The exporter checks every entry enters an action.
   - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
-  - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
+  - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Ultra Catch, `ex`
     Recharge).
   - `modes`: the select screens his seat opens in: `["single"]` (VS single), and `["single", "story"]` when the spec has a
     `story` (below: a block, or `"boss"`), which the exporter then requires. It refuses `team`: TEAM VS needs a card of his
@@ -373,7 +373,7 @@ cut from the game.
   (`br-another.ts`), and each of his own seatings is a row of `br-lineups.ts`.
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
-- `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
+- `stats`: `life`, `stocks`, `chip` and, when his desperation damage share differs from the donor's, `scale` (the share of damage he still takes at low life, a whole number from 1 to 100: 40 is a 60% cut). `perStock`, `decay`, `start` and `charge` stay the donor's.
 - `opening` (optional): `{script, en}`, the EN his gauge charges to as a round opens, in place of the donor's. `script` is the
   donor's opening charge (RYUKO's is 39, 3-TIMES's 71) and `en` an even share of its steps, up to his full gauge. DELTA's is
   400, as the bosses'. It charges only where the donor's script does: not in VS single from CHAR SELECT.
@@ -384,11 +384,11 @@ cut from the game.
   motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
-  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 5 FLASH BEAM, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and
-  16 RECHARGE; their actions are his own (226 and 16000, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278, 12261,
+  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 5 FLASH BEAM, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 ULTRA CATCH and
+  16 RECHARGE; their actions are his own (226, 16000 and 16010, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278,
   13229, 14347, below). ULTRA SLASH takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
-  (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
+  (`game.keys`) are the donor's keys for the same numbers, ULTRA CATCH on F (her IORI) and RECHARGE on E (her EX).
 - `keepDrawings` (optional, HPA-1080): the name of an accents file in this folder (`accents.json`), for a fighter who keeps his
   donor's drawings and needs none of his own (see "Keeping the donor's drawings" below).
 - `patch` (optional, HPA-1080): changes to the donor's scripts, in the donor's terms, for what a fighter changes of a move he
@@ -411,6 +411,9 @@ cut from the game.
   `clipImages`) give two drawings.
 - `blockImpact` names the `images` IDs for standing, low and airborne contact (`stand`, `low`, `air`). The held guard
   stays separate. The block keeps its boxes, events and timing as it returns to that guard.
+- `hitImpact` gives grounded hits their own drawings and sounds. `flinches` names two alternating voice clips.
+  Each light contact plays the next sequence in `chain`, cycling back to the first. Heavy hits play `heavy`.
+  Each sequence contains one or more `[image, ticks]` pairs using an `images` ID and a positive whole tick count.
 - `results` supplies `winStand`, `win` and `draw` as sequences of `[image, ticks]` pairs. The shared lead-in
   `winStand` plays once. The scene holds the last pose. Add voice lines with `cues` on the chosen frame. A donor's result pose
   that plays from a script instead (3-TIMES's rolling win) stays unless `results` replaces it.
@@ -722,13 +725,14 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       runs it (a move's own `close` closes none); `pick` with `which` 2 takes the mark nearest the fighter itself;
       `state` (`ticks`, 0 until the round ends) puts the fighter in its timed state, which a move reads as variable 33 (0 off,
       1 running, 2 lasting) and the scene shows by the spec's `stateSwap`, the name of one of its `swaps`, on the drawings of
-      the fighter's that the swaps recolour (not its `own` effects) until it ends (its ticks run out, the fighter is out of life or the round is decided); `life` (`below`,
+      the fighter's that the swaps recolour (not its `own` effects), blinking over a counted state's last second, until it ends (its ticks run out, the fighter is out of life or the round is decided); `life` (`below`,
       `value`, `target`) jumps when the fighter's life is at or below `value` (a spec's `game.lowLifeSupers` names the
       moves whose one such jump is at its 30% mark).
     - A bound object (HPA-1267 Part 3, `src/game/rules/bound.ts`): `bind`, in the script of an object, ties it to what its
       owner is doing as it spawns, and it is gone from its first step once the owner no longer is: with `state` 0 the move
       the owner is playing (GIGA DRILL's drill: a reaction or KO of the owner ends it), with `state` 1 (HPA-1269, SPIRAL ON's
-      aura) the owner's timed state, which also ends it through a freeze that holds the object's own tests still.
+      aura) the owner's timed state, which also ends it through a freeze that holds the object's own tests still
+      and hides it in the dark half of the blinks over a counted state's last second.
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 
@@ -783,7 +787,7 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
   other fighter, so each guarded hit froze SHUWA 10 ticks too. A jump clears its chest-height box.
 - Its body boxes (`ring` in `bodies`) are RYUKO's axe's, kind 2 at y 2003 and 5003 as her data gives them, which only
   objects meet: an opponent's shot that meets the ring breaks. It has no box at y 2003 (her axe's slot 1), so nothing
-  breaks it: it flies on through every shot. A reflector (an opposing SHUWA's BARRIER, ALEX's REFLACT) plays its catch,
+  breaks it: it flies on through every shot. A reflector (ALEX's REFLACT) plays its catch,
   but the ring flies on and grinds it.
 - Both its moves say `freeze: "hold"`: through a super's freeze it holds still with no box, then flies or grinds on.
 

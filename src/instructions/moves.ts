@@ -118,7 +118,7 @@ export const SHARED: FighterGuide['sections'] = [
         name: 'Character select',
         input:
           '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack',
-        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. On a cell marked ⇄, press <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) before choosing to switch forms. VS offers 5-TIMES on 3-TIMES's cell and SHIN-Z on Z-MEGA's. Story only offers the SHIN-Z switch. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
+        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. On a cell marked ⇄, press <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) before choosing to switch forms. In both VS and Story, switch from 3-TIMES to 5-TIMES or from Z-MEGA to SHIN-Z. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
         cost: 0,
       },
       {
@@ -3865,7 +3865,7 @@ export const GUIDES_DATA = {
     art: FACES.fivetimes,
     nameplate: 'fivetimes/139.png',
     role: "3-TIMES's commander form",
-    tag: 'In VS, press EX on 3-TIMES’s cell to pick 5-TIMES. He has 550 life, five stocks (four charged in Vs. CPU from the Menu), 30% chip and faster movement. Every ground basic can cancel into a special or super on hit or block.',
+    tag: 'Press EX on 3-TIMES to pick the commander. He has 400 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from G, H and J on hit or block.',
     ex: false,
     sections: [
       {
@@ -3876,19 +3876,25 @@ export const GUIDES_DATA = {
           {
             name: 'Dashing axe swing',
             input: '<kbd>G</kbd>',
-            desc: 'Five hits in three swings (2 + 2 + 1). On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
+            desc: 'Five axe swings for 15 damage each. On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
             cost: 0,
           },
           {
             name: 'Grenade',
             input: '<kbd>H</kbd>',
-            desc: 'A bouncing grenade that hits five times. On hit or block before recovery, cancel into a special or a super.',
+            desc: 'Throw five bouncing grenades for 15 damage each. On hit or block before recovery, cancel into a special or a super.',
             cost: 0,
           },
           {
             name: 'Heavy axe swing',
             input: '<kbd>J</kbd>',
             desc: 'Five hits and a screen shake, standing or crouching. On hit or block, cancel into a special or a super.',
+            cost: 0,
+          },
+          {
+            name: 'SKY CLEAVER',
+            input: '<kbd>K</kbd>',
+            desc: 'A rising axe strike that launches for 35 damage. On hit, press ↑ to chase, then <kbd>G</kbd> for five more hits.',
             cost: 0,
           },
           {
@@ -3901,7 +3907,7 @@ export const GUIDES_DATA = {
           {
             name: 'Run',
             input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
-            desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No Hit Up, chuck, double jump or air dash.',
+            desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No throw, double jump or air dash.',
             cost: 0,
           },
           {
@@ -3920,25 +3926,25 @@ export const GUIDES_DATA = {
           {
             name: 'RED WAKE',
             input: '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>G</kbd>',
-            desc: 'A five-hit dashing axe swing. Leaves a copy at the start and cancels into a super on hit.',
+            desc: 'A five-hit dashing axe swing. Leaves a copy at the start and cancels into a super on hit. Invincible through the start of the swing. Five hits deal 50 in total. On block he chips 15 and recovers slowly.',
             cost: 0,
           },
           {
             name: 'COMET RISE',
             input: '<span class="motion">→↓↘</span><kbd>G</kbd>',
-            desc: 'He stays grounded and leaves a copy. The rising crescent hits twice, pauses, then hits three times and launches. Cancel into a super once cast.',
+            desc: 'Leave a copy and swing five times from the ground. Each rising crescent deals 20 damage. The fifth launches. Invincible on startup. Cancel into a super after the first shot.',
             cost: 0,
           },
           {
             name: 'FIRE',
             input: '<span class="motion">↓→</span><kbd>H</kbd>',
-            desc: 'A five-hit pink crescent that flies 15% faster than 3-TIMES’s.',
+            desc: 'Fire five pink crescents for 20 damage each. They fly 15% faster than 3-TIMES’s.',
             cost: 0,
           },
           {
             name: 'CATCH UP',
             input: '<span class="motion">↓←</span><kbd>G</kbd> or <kbd>E</kbd>',
-            desc: 'Calls every copy straight back to him. They share five hits. A copy that misses loses its share. With four out, the last to connect knocks down. Guard away from him.',
+            desc: 'Calls every copy straight back to him. They share five hits. A copy that misses loses its share. With four out, the last to connect knocks down. Guard away from him. Each connecting copy deals 50 in total.',
             cost: 0,
           },
           {
@@ -3958,20 +3964,32 @@ export const GUIDES_DATA = {
           {
             name: 'FIVE TIMES FASTER',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE! and failed supers (NO SUPER). During those 5 s, CATCH UP takes as long to recover as FIVE!',
+            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE!, FIVEFOLD REBIRTH and failed supers (NO SUPER). During those 5 s, CATCH UP takes as long to recover as FIVE!',
+            cost: 1,
+          },
+          {
+            name: 'FIVEFOLD REBIRTH',
+            input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
+            desc: 'Absorbs all waiting copies. Five pulses over 0.8 s restore 6 HP each, plus 1 per copy per pulse (30–50 HP total). After 0.2 s of invincibility, a hit stops the remaining pulses.',
             cost: 1,
           },
           {
             name: 'PIN 5',
-            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Sets a grenade ahead of him and one on each waiting copy, which is spent. After a short fuse all burst, each for 30; guard them by holding away from him. With no copy out it is one grenade.',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 44. Hold away from him to guard.',
             cost: 1,
+          },
+          {
+            name: 'SB',
+            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Throws five waves of 15 grenades, 75 in all. Use it at mid-range or farther so the first wave lands on the opponent.',
+            cost: 2,
           },
           {
             name: 'FIVE-POINT COMET',
             input:
               '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
-            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all.',
+            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all. The final shockwave reaches half a screen to either side of 5-TIMES, hitting each other enemy five times for 48 damage per hit (240 total).',
             cost: 3,
           },
         ],
@@ -5160,7 +5178,7 @@ export const GUIDES_DATA = {
     art: FACES.shuwa,
     nameplate: 'shuwa/464.png',
     role: 'New fighter with 480 life',
-    tag: 'A new fighter with 480 life and basic attacks of his own, still on RYUKO’s throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on. In story mode and B.R. he runs RYUKO’s route with TOPPA at his side.',
+    tag: 'Walk in behind ULTRA SLASH and catch a guarding opponent with ULTRA CATCH. Use Chuck to win back time on the chest lamp, or spend the red minute firing stronger beams. SHUWA teams up with TOPPA in Story and B.R.',
     ex: false,
     sections: [
       {
@@ -5258,9 +5276,9 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
-            name: 'BARRIER',
+            name: 'ULTRA CATCH',
             input: '<span class="motion">↓→</span><kbd>H</kbd> or <kbd>F</kbd>',
-            desc: 'A wall of light at his palms. A projectile that meets it flies back at the thrower.',
+            desc: 'Step in, lift a grounded opponent overhead through guard and slam them down for 40 damage (32 with a dark lamp). Reaches farther than Chuck. Jump to escape or punish a miss.',
             cost: 0,
           },
           {
@@ -5484,8 +5502,8 @@ export const GUIDES_DATA = {
   delta: {
     art: FACES.delta,
     nameplate: 'delta/464.png',
-    role: 'New fighter with 500 life',
-    tag: 'A new boss with 500 life and five stocks, a lance fighter whose helmet and armour show only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, spends his stocks on five supers, and cracks into BLASTER when his life falls to 30%.',
+    role: 'New fighter with 550 life',
+    tag: 'A lance fighter with 550 life and five stocks. His armour shows only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, and cracks into BLASTER when his life falls to 30%.',
     ex: false,
     sections: [
       {
@@ -5503,7 +5521,7 @@ export const GUIDES_DATA = {
           {
             name: 'Guard',
             input: 'hold away',
-            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard. Blocked lance skills, FLASHBACK, PAYBACK and BLASTER VOLTEKKA deal 40% chip. ECHO follows the move it repeats.',
+            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard. Blocked lance skills, VOLTEKKA, FLASHBACK, PAYBACK and BLASTER VOLTEKKA deal 40% chip. ECHO follows the move it repeats.',
             cost: 0,
           },
           {
@@ -5522,7 +5540,7 @@ export const GUIDES_DATA = {
             name: 'Punch chain',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
-            desc: 'THRUST with the whole lance, OTHER TIP, then OVERHEAD SLAM, which ends the chain and knocks down, and a crouching guard does not stop it. Tap again once THRUST hits or is blocked, then again as OTHER TIP strikes; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            desc: 'THRUST with the whole lance, OTHER TIP, then OVERHEAD SLAM, which ends the chain and knocks down, and a crouching guard does not stop it. Tap again once THRUST hits or is blocked, then again as OTHER TIP strikes; <kbd>H</kbd> takes the kick chain’s next step instead. Both opening thrusts are invincible for their first 0.1 seconds.',
             cost: 0,
           },
           {
@@ -5595,13 +5613,19 @@ export const GUIDES_DATA = {
             name: 'CRASH INTRUDE',
             input:
               '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'He leaps off the screen. A green lane line shows 0.5 seconds before each pass: across the screen at standing height (a duck misses it), along the floor (a jump misses it), then a dive onto the spot where the opponent stood, which knocks down. Press H for each next pass. He cannot be hit off screen and lands open for 0.5 seconds.',
+            desc: 'He leaps off the screen. A green lane line shows 0.5 seconds before each pass: across the screen at standing height (a duck misses it), along the floor (a jump misses it), then a dive onto the spot where the opponent stood, which knocks down. Press H for each next pass. He cannot be hit off screen and lands open for 0.33 seconds.',
+            cost: 0,
+          },
+          {
+            name: 'CROSS GUARD',
+            input: '<span class="motion">→↓←</span><kbd>H</kbd>',
+            desc: 'Delta crosses his blades for 0.24 seconds. A melee strike triggers an immediate counter for 45 damage and knockdown. No stock or shards needed. Throws and shots get through. A miss leaves him open for 0.28 seconds.',
             cost: 0,
           },
           {
             name: 'LANCE WALL',
             input: 'hold <kbd>E</kbd>',
-            desc: 'The lance spins in front of him, up after 0.2 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any blockable strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
+            desc: 'The lance spins in front of him, up after 0.1 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any blockable strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
             cost: 0,
           },
         ],
@@ -5612,27 +5636,33 @@ export const GUIDES_DATA = {
         cost: true,
         rows: [
           {
+            name: 'SKY BREAK',
+            input: '<span class="motion">→↓→</span><kbd>H</kbd>',
+            desc: 'Press H with or just after the final → to spend one stock and brace for 0.6 seconds. A melee strike triggers a five-second invincible counter. A thrust, launch, three aerial cuts and a dive deal 90 damage in six hits and knock down. Throws and shots get through. A miss leaves him open for 0.32 seconds.',
+            cost: 1,
+          },
+          {
             name: 'VOLTEKKA',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'His armour opens on the lance for 1.0 second, then a beam crosses the whole screen in front of him: five hits, 130 in all, the last knocking down. No guard stops it; jump it or get behind him. A hit on him in that second stops it, the stock spent.',
+            desc: 'Fires immediately across the screen. Five hits deal 130 damage and knock down. Block standing or crouching to take 10 per hit. Delta is invulnerable during the beam and for 0.15 seconds afterward.',
             cost: 1,
           },
           {
             name: 'FLASHBACK',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'Needs a learned shard: with none he does nothing and spends nothing. He cuts once for each learned shard, up to three, turning to the opponent and dashing through each time, so every cut lands wherever he stands. A guard can stop a cut.',
-            cost: 1,
+            desc: 'Spend learned shards instead of stock. Delta turns and dashes through the opponent once per learned shard, up to three times. Each cut deals 50 damage or 20 on guard. The shards burn when the move ends.',
+            cost: 0,
           },
           {
             name: 'FULL RECALL',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, up to three (195 at most), or at once if the command is entered again. If a hit cracks him (BLASTER) before PAYBACK starts, he loses the finisher.',
+            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL and other supers are disabled. PAYBACK deals 140 plus 25 per catch, up to 215. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
             cost: 3,
           },
           {
             name: 'BLASTER VOLTEKKA',
             input: '<span class="motion">↓←↓→</span><kbd>G</kbd>',
-            desc: 'BLASTER only: outside it the command does nothing. He rises for 1.2 seconds, then beams in every direction: ten hits, 260 in all, missing only a fighter right at his feet. A guard takes about 10 a hit. He cannot be hit while he rises or fires, and lands open for 0.8 seconds.',
+            desc: 'BLASTER only: outside it the command does nothing. He rises for 1.2 seconds, then beams in every direction: ten hits, 300 in all, missing only a fighter right at his feet. A guard takes 12 a hit. He cannot be hit while he rises or fires, and lands open for 0.8 seconds.',
             cost: 3,
           },
           {
@@ -5663,7 +5693,7 @@ export const GUIDES_DATA = {
           {
             name: 'The catch',
             input: 'a learned move',
-            desc: 'While he is free, a learned strike from within lance reach does no damage and freezes its attacker for RIPOSTE: 35 and a knockdown that no guard stops. A learned shot or beam is cut, and a strike from farther off is turned aside.',
+            desc: 'While he is free, a learned strike from within lance reach does no damage and freezes its attacker for RIPOSTE, an unblockable strike that deals 45 and knocks them down. A learned shot or beam is cut, and a strike from farther off is turned aside.',
             cost: 0,
           },
           {
@@ -5675,7 +5705,7 @@ export const GUIDES_DATA = {
           {
             name: 'BLASTER',
             input: 'at 30% life',
-            desc: 'The first hit that takes him to 150 of his 500 life cracks him, once a round. A burst dazes the grounded fighters nearby who are not guarding (jumping avoids it), and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
+            desc: 'His armour cracks once a round when a hit takes him to 30% life or less. A burst dazes the grounded fighters nearby who are not guarding (jumping avoids it), and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
             cost: 0,
           },
         ],
@@ -5686,7 +5716,7 @@ export const GUIDES_DATA = {
     art: FACES.saiba,
     nameplate: 'saiba/464.png',
     role: 'New fighter with 520 life',
-    tag: 'A swordswoman with 520 life and five stocks. Her six wings appear during skills and supers. Check the wind arrow before attacking.',
+    tag: 'A swordswoman with 520 life and five stocks. Her six wings appear during skills and supers. Check the wind arrow before attacking. Her grounded sword strikes chip a guard.',
     ex: false,
     sections: [
       {
@@ -5723,7 +5753,7 @@ export const GUIDES_DATA = {
             name: 'Punch chain',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
-            desc: 'Sword work: CUT, BACKHAND, then THRUST, which ends the chain and knocks down. Tap again once CUT hits or is blocked, then again as BACKHAND strikes, hit or miss; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            desc: 'She steps in with CUT. Tap again on hit or block for BACKHAND, then again as it swings, even on a miss, for THRUST. Press <kbd>H</kbd> to switch to the kick chain. The first two swings start invincible. All three hits deal 114 and knock down. Blocking THRUST leaves her open.',
             cost: 0,
           },
           {
@@ -5750,7 +5780,7 @@ export const GUIDES_DATA = {
             name: 'Hit Up <em>+ chase</em>',
             input:
               '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
-            desc: 'UPDRAFT, a rising cut that launches. Press Jump near the end of the impact pause to chase into the air.',
+            desc: 'UPDRAFT, a rising cut that launches. Press Jump near the end of the impact pause to chase into the air. The first 0.2 seconds are invincible.',
             cost: 0,
           },
           {

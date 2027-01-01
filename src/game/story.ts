@@ -4,7 +4,12 @@
 import { CHARACTERS, lifeOf, OMITTED_AUTHORED } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
-import { brAnotherStory, brLongStory, bossBrAnotherStory } from './br-another';
+import {
+  BOSS_ARENAS,
+  brAnotherStory,
+  brLongStory,
+  bossBrAnotherStory,
+} from './br-another';
 import { brChaosStory } from './br-chaos';
 import { BOSSES, ROSTER } from './select';
 
@@ -117,7 +122,22 @@ const alphasShinz = (
   CHARACTERS.alpha.scenario as readonly Step[]
 )[21] as Battle;
 const DEMO_8: Step = { type: 2, demo: 8 };
-const deltaRoute = shinzRoute(DELTA_PLAYERS);
+// SAIBA and 5-TIMES share DELTA's route after two opening duels.
+// Each visits the other's arena first, then DELTA's.
+const deltaStory = (rival?: 'saiba' | 'fivetimes') => {
+  const route = shinzRoute(DELTA_PLAYERS);
+  if (rival) {
+    for (const [index, enemy] of [
+      [1, rival],
+      [3, 'delta'],
+    ] as const) {
+      const duel = route[index] as Battle;
+      duel.stage = BOSS_ARENAS[enemy];
+      duel.slots[0]!.player = ROSTER.indexOf(enemy);
+    }
+  }
+  return [...route.slice(0, 22), DEMO_8, alphasShinz, ...route.slice(22)];
+};
 const BOSS_STORIES: Partial<Record<Who, readonly Step[]>> = {
   dora: [
     ...shinzRoute(DORA_PLAYERS).slice(0, 23),
@@ -126,12 +146,9 @@ const BOSS_STORIES: Partial<Record<Who, readonly Step[]>> = {
     { type: 2, demo: 89 },
     { type: 4 },
   ],
-  delta: [
-    ...deltaRoute.slice(0, 22),
-    DEMO_8,
-    alphasShinz,
-    ...deltaRoute.slice(22),
-  ],
+  delta: deltaStory(),
+  fivetimes: deltaStory('saiba'),
+  saiba: deltaStory('fivetimes'),
 };
 
 export const scenarioOf = (who: Who) =>

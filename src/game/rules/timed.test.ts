@@ -197,17 +197,34 @@ describe('the timed state (HPA-1267)', () => {
       delete (CHARACTERS.ryuko as { swaps?: unknown }).swaps;
     });
 
-    it('shows while the state runs and is gone the tick it ends', () => {
+    it('shows while the state runs, blinking to its end, and is gone the tick it ends', () => {
       const d = duel();
       expect(colorSwap(d.match, d.f)).toBeUndefined();
       d.begin(FOR_30);
-      expect(colorSwap(d.match, d.f)).toBe('glow');
       expect(timedSwap(d.f)).toBe('glow');
+      // Whole tenths of a second on and off, the last one on.
+      const shown: Record<number, string | undefined> = {};
       while (d.f.timed) {
-        expect(colorSwap(d.match, d.f)).toBe('glow');
+        shown[d.f.timed.ticks!] = colorSwap(d.match, d.f);
         d.step();
       }
+      expect([20, 11].map((left) => shown[left])).toEqual([
+        undefined,
+        undefined,
+      ]);
+      expect([21, 10, 1].map((left) => shown[left])).toEqual(
+        Array(3).fill('glow'),
+      );
       expect(colorSwap(d.match, d.f)).toBeUndefined();
+    });
+
+    it('blinks only over a counted state’s last second', () => {
+      const f = { who: 'ryuko', timed: { ticks: 101 } } as unknown as Fighter;
+      expect(timedSwap(f)).toBe('glow');
+      f.timed = { ticks: 100 };
+      expect(timedSwap(f)).toBeUndefined();
+      f.timed = { ticks: null };
+      expect(timedSwap(f)).toBe('glow');
     });
 
     it('is none for a fighter whose spec names none', () => {

@@ -1,15 +1,8 @@
-// The B.R. stage pools (HPA-1236): which stages B.R. LONG and B.R. CHAOS
-// draw from, the pick a run keeps through a Continue, and the wide Z Carrier
-// Deck's opening seats.
+// LONG and CHAOS draw from the same pool and keep the stage on Continue.
 import { describe, expect, it } from 'vitest';
 import { brLongBattle } from './br-another';
 import { brChaosBattle } from './br-chaos';
-import {
-  BR_CHAOS_STAGES,
-  BR_LONG_STAGES,
-  onStage,
-  pickStage,
-} from './br-stages';
+import { BR_STAGES, onStage, pickStage } from './br-stages';
 import { ART_SCALE, STAGES } from './characters';
 import type { Who } from './characters';
 import { Match } from './match';
@@ -21,55 +14,45 @@ import type { Battle } from './story';
 const stageOf = (battle: Battle) => STAGE_ORDER[battle.stage - 1];
 const SEEDS = Array.from({ length: 64 }, (_, i) => i * 0x9e3779b1);
 // A seed whose run lands on `stage`.
-const seedFor = (pool: readonly Stage[], stage: Stage) =>
-  SEEDS.find((seed) => pickStage(pool, seed) === stage)!;
+const seedFor = (stage: Stage) =>
+  SEEDS.find((seed) => pickStage(seed) === stage)!;
 
-describe('B.R. stage pools (HPA-1236)', () => {
-  it('gives LONG the two LONG stages and CHAOS the two CHAOS stages', () => {
-    expect(BR_LONG_STAGES).toEqual(['skybridge', 'beach']);
-    expect(BR_CHAOS_STAGES).toEqual(['deck', 'rift']);
-    // The authored stages come after the 18 originals: story stage numbers
-    // stay put.
-    expect(STAGE_ORDER.indexOf('sakura') + 1).toBe(9);
-    expect(STAGE_ORDER.indexOf('brboss') + 1).toBe(15);
-    expect(STAGE_ORDER.slice(18)).toEqual([
+describe('B.R. stage pool', () => {
+  it('shares all eight authored stages without renumbering the originals', () => {
+    expect(BR_STAGES).toEqual([
       'skybridge',
       'beach',
       'deck',
       'rift',
+      'hanami',
+      'lasttrain',
+      'orrery',
+      'thunderbell',
     ]);
-    expect(STAGE_CATALOG.deck.width).toBe(1920);
-    for (const stage of ['skybridge', 'beach', 'rift'] as const)
-      expect(STAGE_CATALOG[stage].width, stage).toBe(1280);
+    expect(STAGE_ORDER.indexOf('sakura') + 1).toBe(9);
+    expect(STAGE_ORDER.indexOf('brboss') + 1).toBe(15);
+    for (const stage of BR_STAGES)
+      expect(STAGE_CATALOG[stage].width, stage).toBe(
+        stage === 'deck' ? 1920 : 1280,
+      );
   });
 
-  it('lands each mode on every stage of its pool, the same stage for the same seed', () => {
-    for (const pool of [BR_LONG_STAGES, BR_CHAOS_STAGES]) {
-      const picks = SEEDS.map((seed) => pickStage(pool, seed));
-      expect(new Set(picks)).toEqual(new Set(pool));
-      for (const [i, seed] of SEEDS.entries())
-        expect(pickStage(pool, seed)).toBe(picks[i]);
-    }
-    for (const stage of BR_LONG_STAGES) {
-      const seed = seedFor(BR_LONG_STAGES, stage);
-      expect(stageOf(brLongBattle('ryuko', seed)), stage).toBe(stage);
-      // A boss's LONG draws from the same pool.
-      expect(stageOf(brLongBattle('dora', seed)), stage).toBe(stage);
-    }
-    for (const stage of BR_CHAOS_STAGES)
-      expect(
-        stageOf(brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, stage))),
-        stage,
-      ).toBe(stage);
-  });
+  it.each(BR_STAGES)(
+    'can draw %s in both modes for regulars and bosses',
+    (stage) => {
+      const seed = seedFor(stage);
+      expect(seed).toBeDefined();
+      for (const who of ['ryuko', 'dora'] as const) {
+        expect(stageOf(brLongBattle(who, seed))).toBe(stage);
+        expect(stageOf(brChaosBattle(who, seed))).toBe(stage);
+      }
+    },
+  );
 
   it('keeps the run’s stage through a Continue', () => {
-    for (const [route, pool] of [
-      ['br-long', BR_LONG_STAGES],
-      ['br-chaos', BR_CHAOS_STAGES],
-    ] as const)
-      for (const stage of pool) {
-        const story = new Story('ryuko', route, seedFor(pool, stage));
+    for (const route of ['br-long', 'br-chaos'] as const)
+      for (const stage of BR_STAGES) {
+        const story = new Story('ryuko', route, seedFor(stage));
         story.next();
         const first = story.next();
         expect(first.kind).toBe('battle');
@@ -81,7 +64,7 @@ describe('B.R. stage pools (HPA-1236)', () => {
   });
 
   it('opens Z Carrier Deck in its middle screen: every seat 320 to the right', () => {
-    const base = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'rift'));
+    const base = brChaosBattle('ryuko', seedFor('rift'));
     const deck = onStage(base, 'deck');
     expect(stageOf(deck)).toBe('deck');
     expect(deck.x).toBe(base.x + 320);
@@ -95,13 +78,13 @@ describe('B.R. stage pools (HPA-1236)', () => {
     expect(brboss.x).toBe(base.x);
     expect(brboss.slots).toEqual(base.slots);
     // The CHAOS lanes' 450 and 850 anchors become 770 and 1170.
-    const real = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
+    const real = brChaosBattle('ryuko', seedFor('deck'));
     expect(new Set(real.slots.map((slot) => slot!.x))).toContain(770);
     expect(new Set(real.slots.map((slot) => slot!.x))).toContain(1170);
   });
 
   it('plays a CHAOS run on Z Carrier Deck across all three screens', () => {
-    const battle = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
+    const battle = brChaosBattle('ryuko', seedFor('deck'));
     const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
     expect(match.stage).toBe('deck');
     expect(match.stageWidth).toBe(1920);
@@ -128,7 +111,7 @@ describe('B.R. stage pools (HPA-1236)', () => {
     });
 
   it('plays a 1280 stage’s B.R. opening in the deck’s middle screen, then frees the whole deck', () => {
-    const deck = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
+    const deck = brChaosBattle('ryuko', seedFor('deck'));
     // The same battle on a 1280 stage: every seat 320 back to the left.
     const narrow: Battle = {
       ...deck,
@@ -218,7 +201,7 @@ describe('B.R. stage pools (HPA-1236)', () => {
   it.each(['zaku', 'kate', 'sakuya', 'dora'] as Who[])(
     'brings %s’s CPU in from the far end of Z Carrier Deck',
     (who) => {
-      const chaos = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
+      const chaos = brChaosBattle('ryuko', seedFor('deck'));
       const duel: Battle = {
         ...chaos,
         chaos: undefined,

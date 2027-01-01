@@ -72,7 +72,7 @@ describe('the wind rule (HPA-1050)', () => {
   const round = (mode: Mode, who: Who[] = ['ryuko', 'ryuko']) => ({
     mode,
     versus: false,
-    natives: who.map((w) => fighter({ who: w })),
+    natives: who.map((w) => fighter({ who: w, present: true })),
   });
 
   describe('roundWind', () => {
@@ -95,15 +95,12 @@ describe('the wind rule (HPA-1050)', () => {
 
     // HPA-1051: a fighter whose spec has `game.wind` brings it.
     it('blows from behind a fighter who brings it, the 1P first', () => {
-      for (const mode of ['practice', 'cpu'] as const) {
+      for (const mode of ['practice', 'cpu', 'story'] as const) {
         const blows = (who: Who[]) => roundWind(round(mode, who), 'off');
         expect(blows(['saiba', 'ryuko'])).toEqual({ dir: 1, gale: false });
         expect(blows(['ryuko', 'saiba'])).toEqual({ dir: -1, gale: false });
         expect(blows(['saiba', 'saiba'])).toEqual({ dir: 1, gale: false });
       }
-      expect(roundWind(round('story', ['saiba', 'ryuko']), 'off')).toEqual(
-        WIND_OFF,
-      );
     });
 
     it('lets a free-practice setting other than Off win over it', () => {
@@ -377,18 +374,18 @@ describe('the wind rule (HPA-1050)', () => {
     });
 
     it('exempts only the grabbing move’s objects while its owner holds a victim', () => {
-      const owner = fighter({ action: 'script', entry: 18 });
+      const owner = fighter({ action: 'script', cast: 2 });
       owner.grabbed = fighter();
       const m = { ...windMatch(-1), fighters: [owner] };
-      const own = effect({ entry: 18, vx: 4 });
-      const earlier = effect({ entry: 6, vx: 4 });
+      const own = effect({ cast: 2, vx: 4 });
+      const earlier = effect({ cast: 1, vx: 4 });
       expect(windShot(m, own)).toBe(false);
       expect(own.x).toBe(0);
       expect(windShot(m, earlier)).toBe(false);
       expect(earlier.x).toBeCloseTo(-2);
       // The same line decides the gale's upwind travel log.
-      const galeOwn = effect({ entry: 18, vx: 4 });
-      const galeEarlier = effect({ entry: 6, vx: 4 });
+      const galeOwn = effect({ cast: 2, vx: 4 });
+      const galeEarlier = effect({ cast: 1, vx: 4 });
       const galeMatch = { ...windMatch(-1, true), fighters: [owner] };
       windShot(galeMatch, galeOwn);
       windShot(galeMatch, galeEarlier);

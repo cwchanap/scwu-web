@@ -1,4 +1,5 @@
 import type { Color, Pose } from '../animations';
+import { CHARACTERS, type FighterData } from '../characters';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
@@ -13,7 +14,7 @@ import { phaseAura, phaseSwap, phaseTint } from './phase';
 import { dashPose, wakeImages, wakeRow, wakeStreak } from './wake';
 import { dazedStars, plantedSink, STARS_RISE } from './stun';
 import { halo } from './saiba';
-import { timedSwap } from './timed';
+import { timedHidden, timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
 import type { Name, ShardState, ShardView } from './memory';
 
@@ -26,7 +27,14 @@ import type { Name, ShardState, ShardView } from './memory';
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export { dashPose, NAME_TICKS, STARS_RISE, wakeImages, wakeStreak };
+export {
+  dashPose,
+  NAME_TICKS,
+  STARS_RISE,
+  timedHidden,
+  wakeImages,
+  wakeStreak,
+};
 export type { Name, Pip, ShardState, ShardView };
 // The wind while it blows (hud.ts's arrow and streaks), nothing while off.
 export { windShown } from './wind';
@@ -94,9 +102,48 @@ export function readout(match: ClockMatch, f: Fighter): Readout | undefined {
 export const sunk = (f: Fighter, height: number): number =>
   plantedSink(f, height);
 
-// The drawing the fighter shows for `pose` (scene.ts): its armour's twin of
-// it while the armour is on, else the pose itself.
-export const drawnPose = (f: Fighter, pose: Pose): Pose => armourPose(f, pose);
+export function drawnPose(f: Fighter, pose: Pose): Pose {
+  // ULTRA CATCH lifts pose 5 by the torso. These two drawings sit above
+  // the palms at their normal grip. Leave other throws and physics alone.
+  const holder = f.held?.holder;
+  if (
+    pose.held &&
+    f.held?.pose === 5 &&
+    holder?.who === 'shuwa' &&
+    holder.branch === 16011
+  ) {
+    if (f.who === 'toppa') return { ...pose, dy: pose.dy + 26 };
+    if (f.who === 'chung') return { ...pose, dy: pose.dy + 42 };
+  }
+  // Keep the reaction's timeline and boxes. The feet stay planted even when
+  // the underlying rapid-hit script alternates standing and airborne frames.
+  const impact = (CHARACTERS[f.who] as FighterData).hitImpact;
+  if (
+    impact &&
+    !pose.held &&
+    f.y === 0 &&
+    (f.action === 'hit' ||
+      f.action === 'hitRapid' ||
+      f.action === 'hitHeavy' ||
+      f.action === 'hitPull')
+  ) {
+    const sequence =
+      f.action === 'hitHeavy'
+        ? impact.heavy
+        : impact.chain[f.recoilIndex % impact.chain.length];
+    // Reaction age freezes in hit-stop and resets on the next hit.
+    let age = f.age;
+    let frame = sequence[0];
+    for (const next of sequence) {
+      frame = next;
+      if (age < frame.duration) break;
+      age -= frame.duration;
+    }
+    const { image, width, height, dx, dy } = frame;
+    return { ...pose, image, packed_image: image, width, height, dx, dy };
+  }
+  return armourPose(f, pose);
+}
 
 // The frame drawn over the fighter this tick (scene.ts), placed in source px
 // from him: its armour's flash while one plays, else none.

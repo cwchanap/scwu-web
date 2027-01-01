@@ -1,19 +1,17 @@
-// Authored (HPA-1236, owner-approved 1 Dec 2026): the stage pool of each
-// generated B.R. mode. A run's stage comes from its seed when the run is
-// built, so a Continue, which replays the run's own frozen battle, keeps it.
-// Boss B.R. ANOTHER keeps its fixed stages.
+// LONG and CHAOS draw once from the same pool. Continue replays the
+// frozen battle, so the stage stays put. ANOTHER keeps its fixed stages.
 import { rand } from './standing';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER, type Stage } from './stages';
 import type { Battle } from './story';
 
-export const BR_LONG_STAGES: readonly Stage[] = ['skybridge', 'beach'];
-export const BR_CHAOS_STAGES: readonly Stage[] = ['deck', 'rift'];
+// The stage catalog appends the B.R. arenas after the 18 original stages.
+export const BR_STAGES: readonly Stage[] = STAGE_ORDER.slice(18);
 
 // One draw from the run's seed, salted so it is not the lineup shuffle's
 // first draw (seededShuffle).
 const SALT = 0x53544147;
-export const pickStage = (pool: readonly Stage[], seed: number): Stage =>
-  pool[rand((seed ^ SALT) >>> 0)[1] % pool.length]!;
+export const pickStage = (seed: number): Stage =>
+  BR_STAGES[rand((seed ^ SALT) >>> 0)[1] % BR_STAGES.length]!;
 
 // The battle on `stage`: its 1-based stage number in the export's order, and
 // on a stage wider than 1280 every opening seat (the 1P's and each slot's)

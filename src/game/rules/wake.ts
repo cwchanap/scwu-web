@@ -1,11 +1,11 @@
-import { exported, script } from '../animations';
+import { exported, NORMAL_COLOR, script } from '../animations';
 import type { Color, ObjectKey, Pose, SourceEvent } from '../animations';
 import { ART_SCALE, wakeOf } from '../characters';
 import type { WakeSpec } from '../characters';
 import { FIGHTER_Z, fighterPose, newEffect, startTrail } from '../matchActors';
 import { struck } from '../matchReactions';
 import type { Effect, Fighter, ScriptBox, Trail } from '../matchTypes';
-import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
+import { clampStageX, SOURCE_VELOCITY_SCALE } from '../matchWorld';
 
 // Authored (HPA-1080): the wake, a match rule kept outside match.ts like DELTA's
 // afterimage. A fighter leaves still afterimages of himself where he has been,
@@ -47,6 +47,9 @@ import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 // louder the more come.
 //
 // The round's end takes them all.
+//
+// Told apart. Against another of himself the later seat's are drawn in the
+// spec's colour with its red and blue exchanged (wakeTint).
 
 // The player variables his scripts test (match.ts reads them through
 // wakeRead): how many wait, and how many he called are still on their way.
@@ -80,13 +83,17 @@ export interface Waiting {
 // A fighter's wake: those that wait, oldest first, and the tick the last one
 // limited by the spec's `gap` was left on; while quickened, the move an
 // afterimage was left for in place of its own next `wake`, the trail the rule
-// gave him and the scale of the motion he was last set in.
+// gave him, the scale of the motion he was last set in, and whether an earlier
+// seat fights as the same one.
 export interface Wake {
+  // Rebirth keeps the consumed poses for its opening, then only needs the count.
+  absorbed?: { copies: Waiting[]; ticks: number };
   waiting: Waiting[];
   gapped: number;
   stood: ObjectKey | null;
   trail: Trail | null;
   pace: number;
+  mirrored: boolean;
 }
 
 // A called afterimage on its way, as the object's `dash`: the call it came of
@@ -105,8 +112,25 @@ export interface Dash {
   facing: -1 | 1;
   box: ScriptBox;
   last: number[] | null;
-  // The fighters it has hit: each once.
-  met: Fighter[];
+}
+
+// The colour of his afterimages and trails.
+function wakeTint(f: Fighter, { tint }: WakeSpec): Color {
+  return f.wake.mirrored ? { ...tint, r: tint.b, b: tint.r } : tint;
+}
+
+// A `color` or `trail` event of a script of his: one that writes his wake's
+// colour (FIVE-POINT COMET's copies) writes it as wakeTint has it. A stage's
+// object has no fighter.
+export function wakeColored<E extends { r: number; g: number; b: number }>(
+  f: Fighter | undefined,
+  event: E,
+): E {
+  const spec = f?.wake.mirrored && wakeOf(f.who);
+  if (!spec) return event;
+  const { r, g, b } = spec.tint;
+  if (event.r !== r || event.g !== g || event.b !== b) return event;
+  return { ...event, r: b, b: r };
 }
 
 // What quickens the fighter now: his spec's `faster` while his timed state runs.
@@ -143,10 +167,10 @@ export function wakeEvent(f: Fighter, gap: boolean, now: number) {
   return wakeLeave(f, gap, now);
 }
 
-// Whether the move `key` is a call: one of its events is a `rally`.
+// Both calls and absorption use only copies left before the command.
 const calls = (f: Fighter, key: ObjectKey) =>
   exported(key, f.who) &&
-  script(key, f.who).events.some((e) => e.op === 'rally');
+  script(key, f.who).events.some((e) => e.op === 'rally' || e.op === 'absorb');
 
 // Whether the move `key` costs stocks: its script takes them, or refuses it.
 const costs = (f: Fighter, key: ObjectKey) =>
@@ -201,10 +225,20 @@ export const wakeBehind = (
     .length;
 
 // A `spend` event: every one that waits, oldest first, taken for the match.
-export function wakeSpend(f: Fighter): Waiting[] {
+export function wakeSpend(f: Fighter, fill: number[], stageWidth: number) {
   const { waiting } = f.wake;
   f.wake.waiting = [];
-  return waiting;
+  // PIN 5 keeps planted copies and fills the empty positions around him.
+  const spots: Pick<Waiting, 'x' | 'y' | 'facing'>[] = [...waiting];
+  for (const offset of fill) {
+    if (spots.length >= fill.length) break;
+    spots.push({
+      x: clampStageX(f.x + offset * ART_SCALE * f.facing, stageWidth),
+      y: f.y,
+      facing: f.facing,
+    });
+  }
+  return spots;
 }
 
 // The state is over: he loses the trail the rule gave him, and a script it
@@ -221,7 +255,7 @@ function slowDown(f: Fighter) {
 function quickTrail(f: Fighter) {
   if (!faster(f)) slowDown(f);
   else if (!f.trail) {
-    const { mode, r, g, b, fade } = wakeOf(f.who)!.tint;
+    const { mode, r, g, b, fade } = wakeTint(f, wakeOf(f.who)!);
     f.trail = f.wake.trail = {
       spec: { ...QUICK_TRAIL, mode, r, g, b, fade },
       counter: 0,
@@ -231,8 +265,9 @@ function quickTrail(f: Fighter) {
 }
 
 // Once a tick, outside a super's freeze: the waiting ones' time runs out, and a
-// quickened fighter keeps his trail.
-export function wakeStep(f: Fighter) {
+// quickened fighter keeps his trail. `mirrored`: an earlier seat is one of him.
+export function wakeStep(f: Fighter, mirrored: boolean) {
+  f.wake.mirrored = mirrored;
   quickTrail(f);
   if (!f.wake.waiting.length) return;
   for (const w of f.wake.waiting) w.left--;
@@ -242,6 +277,7 @@ export function wakeStep(f: Fighter) {
 // The round is decided.
 export function wakeEnd(f: Fighter) {
   f.wake.waiting = [];
+  f.wake.absorbed = undefined;
   slowDown(f);
 }
 
@@ -285,8 +321,9 @@ export function wakeRally(
         z: FIGHTER_Z + 1,
         owner,
         slot: -1,
-        color: spec.tint,
+        color: wakeTint(f, spec),
         responses: event.ids,
+        met: [],
         dash: {
           call: now,
           pose: w.pose,
@@ -298,7 +335,6 @@ export function wakeRally(
           facing: dx > 0 ? 1 : dx < 0 ? -1 : w.facing,
           box: { ...spec.box, damage: event.damage },
           last: full ? (event.last ?? null) : null,
-          met: [],
         },
       });
     });
@@ -309,7 +345,6 @@ export function wakeRally(
 // its hit test on the spot it was called to.
 export function wakeDash(e: Effect): boolean {
   const dash = e.dash!;
-  const spec = wakeOf(e.who as Fighter['who'])!;
   if (dash.wait > 0) {
     dash.wait--;
     return true;
@@ -318,12 +353,8 @@ export function wakeDash(e: Effect): boolean {
     dash.launched = true;
     e.box = dash.box;
     e.facing = dash.facing;
-    e.trail = startTrail({
-      ...TRAIL,
-      r: spec.tint.r,
-      g: spec.tint.g,
-      b: spec.tint.b,
-    });
+    const { r, g, b } = e.color;
+    e.trail = startTrail({ ...TRAIL, r, g, b });
   } else if (!e.vx && !e.vy) return false;
   if (dash.left > 0) {
     dash.left--;
@@ -365,7 +396,7 @@ export function wakeResponses(
       o !== e &&
       o.owner === e.owner &&
       o.dash?.call === call &&
-      !o.dash.met.includes(target) &&
+      !o.met?.includes(target) &&
       (touches(o, target) ? i > at : crosses(o, target)),
   );
   return more ? e.responses : last;
@@ -419,9 +450,21 @@ export function wakeImages(f: Fighter): {
 }[] {
   const spec = wakeOf(f.who);
   if (!spec) return [];
+  const { absorbed } = f.wake;
+  if (absorbed && f.age < absorbed.ticks) {
+    const p = (f.age + 1) / absorbed.ticks;
+    return absorbed.copies.map(({ x, y, facing, pose }) => ({
+      x: x + (f.x - x) * p,
+      y: y + (f.y - y) * p,
+      facing,
+      pose,
+      color: { mode: 1, r: -24, g: 24, b: 0, fade: 0 },
+      alpha: 1 - p * 0.5,
+    }));
+  }
   return f.wake.waiting.map(({ left, ...w }) => ({
     ...w,
-    color: spec.tint,
+    color: wakeTint(f, spec),
     alpha: Math.min(1, left / spec.fade),
   }));
 }
@@ -431,14 +474,19 @@ export function wakeImages(f: Fighter): {
 export const dashPose = (e: Effect) =>
   e.dash && !e.dash.launched ? e.dash.pose : undefined;
 
-// The streak behind a dash that has set off: the script that draws it, where its
-// head is (canvas px, the middle of the box that hits) and the way it points.
-export function wakeStreak(e: Effect) {
+// What turns the streak's red drawing blue, for the later of two of him.
+const BLUE_STREAK: Color = { ...NORMAL_COLOR, r: -22, b: 22 };
+
+// The streak behind a dash that has set off: the script that draws it, its
+// colour, where its head is (canvas px, the middle of the box that hits) and the
+// way it points.
+export function wakeStreak(e: Effect, owner: Fighter) {
   const dash = e.dash;
   const spec: WakeSpec | undefined = wakeOf(e.who as Fighter['who']);
   if (!spec || !dash?.launched || (!dash.vx && !dash.vy)) return undefined;
   return {
     clip: spec.streak,
+    color: owner.wake.mirrored ? BLUE_STREAK : NORMAL_COLOR,
     x: e.x,
     y: e.y + dash.box.y * ART_SCALE,
     angle: Math.atan2(dash.vy, dash.vx),

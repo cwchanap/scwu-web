@@ -58,11 +58,11 @@ test('the arena announces 5-TIMES controls in VS and Ryuko’s on entering Story
   page.on('pageerror', (error) => errors.push(error.message));
   await openSelect(page, ['s', 'g']);
   for (const key of [...TO_3_TIMES, 'e', 'g', 'g']) await pressKey(page, key);
-  await expect(player(page)).toHaveAttribute('aria-valuemax', '550', {
+  await expect(player(page)).toHaveAttribute('aria-valuemax', '400', {
     timeout: 30_000,
   });
   await expect(page.getByRole('application')).toHaveAccessibleName(
-    /F for RED WAKE, E for CATCH UP/,
+    /K for SKY CLEAVER.*F for RED WAKE, E for CATCH UP/,
   );
 
   // The opening gap on Sport Court is in range of RED WAKE.
@@ -72,7 +72,7 @@ test('the arena announces 5-TIMES controls in VS and Ryuko’s on entering Story
     { timeout: 20_000 },
   );
   await pressKey(page, 'f');
-  await expect(opponent).toHaveText('486');
+  await expect(opponent).toHaveText('460');
 
   // Story picks leave the VS menu pair intact. Keep this session alive.
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -163,7 +163,9 @@ test('the guide switches to 5-TIMES’s wake and supers and back to 3-TIMES', as
   const forms = page.getByRole('navigation', { name: 'Form' });
   await forms.getByRole('link', { name: '5-TIMES' }).click();
   await expect(page).toHaveURL(/#fivetimes$/);
-  await expect(page.getByText(/In VS, press EX on 3-TIMES/)).toBeVisible();
+  await expect(
+    page.getByText(/Press EX on 3-TIMES to pick the commander/),
+  ).toBeVisible();
   await expect(page.getByText(/CATCH UP and FIVE! call copies/)).toContainText(
     'NO SUPER',
   );
@@ -171,7 +173,10 @@ test('the guide switches to 5-TIMES’s wake and supers and back to 3-TIMES', as
     'THE WAKE',
     'CATCH UP',
     'FIVE TIMES FASTER',
+    'SKY CLEAVER',
+    'FIVEFOLD REBIRTH',
     'PIN 5',
+    'SB',
     'FIVE-POINT COMET',
   ];
   for (const name of moves)

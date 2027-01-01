@@ -13,6 +13,8 @@
   "dash": { "anchor": [163, 185], "size": [306, 193] },
   "dash-up": { "anchor": [163, 221], "size": [306, 193] },
   "down": { "anchor": [137, 101], "size": [275, 132] },
+  "en300-left": { "anchor": [144, 241], "size": [132, 246] },
+  "en300-right": { "anchor": [12, 241], "size": [116, 246] },
   "fall": { "anchor": [100, 310], "size": [241, 279] },
   "fall-low": { "anchor": [100, 279], "size": [241, 279] },
   "fly": { "anchor": [152, 185], "size": [306, 153] },

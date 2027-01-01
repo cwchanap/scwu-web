@@ -6,7 +6,7 @@ import type { Effect, Fighter } from '../matchTypes';
 // rule kept outside match.ts. The match holds each fighter's clock
 // (`Fighter.clock`) and calls in at five points: a command entering a move
 // (clockPressed), a script reading or writing the lamp's variable (clockRead,
-// clockWrite), a skill setting a box (clockDamage), and the end of each tick
+// clockWrite), a skill dealing damage (clockDamage), and the end of each tick
 // (clockStep).
 // The HUD and the scene read it through rules/index.ts.
 //
@@ -113,9 +113,9 @@ export function clockWrite(
   return true;
 }
 
-// Check each hit when its box opens, including a projectile already in flight.
+// Check a strike when its box opens and a scripted slam on release.
 // SHUWA's damaging objects all come from skills. His direct attacks also
-// include basics and throws, which keep their damage on a dark lamp.
+// include basics and Chuck, which keep their damage on a dark lamp.
 export function clockDamage(
   match: ClockMatch,
   self: Fighter | undefined,

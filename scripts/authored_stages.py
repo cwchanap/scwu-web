@@ -1,12 +1,11 @@
 """Authored stages: the stage backgrounds drawn for the web port, which no original .STAGE file holds (HPA-1236).
 
 art/stages/game/stages.json lists them in stage order: each key is a stage whose picture is art/stages/game/<key>.png
-(one flat 256-colour PNG, 960 source pixels tall, as wide as the stage), with its display `name` and `music`, the
-original stage whose track it plays. They come after the 18 originals, so a story's 1-based stage numbers stay valid.
+(one flat 256-colour PNG, 960 source pixels tall, as wide as the stage), with its display `name` and `cueSource`, the
+original stage whose cue timing it uses. They come after the 18 originals, so a story's 1-based stage numbers stay valid.
 
 Each one is a stage record like export_stage's: one object showing the picture, scrolled with the floor (100%), and
-the music stage's sound-only objects (those that cue its track and show and spawn nothing) with every script they
-reach, so the track starts, stops and loops by the original's own rules. Standard library only.
+the cue source's sound-only objects and scripts. They start, stop and loop the stage's own <key>.mp3. Standard library only.
 """
 import json
 import struct
@@ -69,15 +68,16 @@ def background(width):
 
 
 def export(originals):
-    """{key: (record, width)} for every authored stage, in stages.json's order, its picture written to
-    public/assets/stages/<key>/0.png."""
+    """Export each stage's picture and theme and return its record and width in stages.json order."""
     stages = json.loads((FOLDER / "stages.json").read_text(encoding="utf8"))
+    sounds = PUBLIC / "sounds"
+    sounds.mkdir(parents=True, exist_ok=True)
     out = {}
     for key, spec in stages.items():
         if key in originals:
             sys.exit(f"Authored stage {key} has an original stage's key; refusing to export.")
-        if set(spec) != {"name", "music"} or spec["music"] not in originals:
-            sys.exit(f"Authored stage {key} needs a name and the music of an original stage; refusing to export.")
+        if set(spec) != {"name", "cueSource"} or spec["cueSource"] not in originals:
+            sys.exit(f"Authored stage {key} needs a name and an original stage for its cues; refusing to export.")
         path = FOLDER / f"{key}.png"
         if not path.is_file():
             sys.exit(f"Missing game art: art/stages/game/{key}.png (bun run assets:pull); refusing to export.")
@@ -92,19 +92,32 @@ def export(originals):
         for stale in folder.glob("*.png"):
             if stale.name != "0.png":
                 stale.unlink()
-        donor = originals[spec["music"]]
+        donor = originals[spec["cueSource"]]
         objects, keys = music_objects(donor)
         if not objects:
-            sys.exit(f"{donor['name']} has no sound-only object to lend {key} its music; refusing to export.")
+            sys.exit(f"{donor['name']} has no sound-only object for {key}; refusing to export.")
         action = 1 + max(int(k.split("+")[0]) for k in keys)
         cued = {e["index"] for k in keys for e in donor["scripts"][k]["events"] if e["op"] == "sound"}
+        # A missing sound means stop-all in the game. Never drop a cued jingle.
+        tracks = [s for s in donor["sounds"] if s["index"] in cued]
+        if len(tracks) != 1 or not tracks[0]["loop"]:
+            sys.exit(f"{key}: {spec['cueSource']} must cue exactly one playable sound and it must loop; refusing to export.")
+        theme = FOLDER / f"{key}.mp3"
+        if not theme.is_file() or not theme.stat().st_size:
+            sys.exit(f"Missing or empty stage theme: {theme}")
+        filename = f"sounds/{theme.name}"
+        write_if_changed(PUBLIC / filename, theme.read_bytes())
         record = dict(
             name=spec["name"],
             objects=[dict(action=action, z=0xc), *objects],
             scroll={action: [100, 100], **{o["action"]: donor["scroll"][o["action"]] for o in objects}},
             scripts={str(action): background(width), **{k: donor["scripts"][k] for k in sorted(keys)}},
             images=[dict(index=0, width=width, height=height, filename=f"stages/{key}/0.png", own=True)],
-            sounds=[s for s in donor["sounds"] if s["index"] in cued],
+            sounds=[dict(tracks[0], filename=filename)],
         )
         out[key] = (record, width)
+    # Authored stage themes are the only MP3s in the generated sounds folder.
+    for stale in sounds.glob("*.mp3"):
+        if stale.stem not in out:
+            stale.unlink()
     return out

@@ -61,6 +61,7 @@ const at = (x: number, y = 0) => ({
     stood: null,
     trail: null,
     pace: 1,
+    mirrored: false,
   } as Fighter['wake'],
 });
 const step = (direction: number, command = 0, duration = 3): CpuStep => ({

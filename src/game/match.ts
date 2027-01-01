@@ -4,6 +4,7 @@ import {
   animationDuration,
   animationFrame,
   entryColor,
+  NORMAL_COLOR,
   eventsAt,
   exported,
   idlePower,
@@ -36,7 +37,7 @@ import {
   SEAT_GATES,
   twin,
 } from './characters';
-import type { Stage, Who } from './characters';
+import type { FighterData, Stage, Who } from './characters';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import {
   BACK_DASH,
@@ -97,7 +98,7 @@ import {
   STAGE_PIERCER,
   PIERCER_IMPACT,
 } from './rules/piercer';
-import { leavesHeld, oneGrab, opensHold } from './rules/grab';
+import { leavesHeld, ofGrab, oneGrab, opensHold } from './rules/grab';
 import {
   wingMove,
   novaChip,
@@ -114,7 +115,7 @@ import {
   flightStep,
   turningWind,
 } from './rules/saiba';
-import { roundWind, windPush, windShot } from './rules/wind';
+import { roundWind, updateStoryWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
 import type { Wind } from './wind';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
@@ -135,6 +136,7 @@ import {
   memoryWall,
   recallBegin,
   recallPayback,
+  stockCounterHit,
 } from './rules/memory';
 import {
   cutObject,
@@ -164,6 +166,7 @@ import {
   echoWaits,
 } from './rules/echo';
 import {
+  wakeColored,
   wakeCommand,
   wakePaid,
   wakeDash,
@@ -178,7 +181,13 @@ import {
   wakeSpend,
   wakeStep,
 } from './rules/wake';
-import { BEAT, OFFSETS, strikes, type Flurry } from './rules/flurry';
+import {
+  SHOT_BEAT,
+  strikeBeat,
+  OFFSETS,
+  strikes,
+  type Flurry,
+} from './rules/flurry';
 import type { Cue } from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import { vaultBegin, vaultStep } from './rules/vault';
@@ -1040,7 +1049,11 @@ export class Match {
     const key = KEYS[f.who].find(
       ([control]) => input[control] && !this.previous[i][control],
     );
-    if (key || clear) history.fill(0);
+    // Only DELTA's REAP and CRASH INTRUDE share a motion with the end
+    // of a counter. Ignore a prior walk when injecting either command.
+    const counterSuffix =
+      f.who === 'delta' && (input.command === 11 || input.command === 15);
+    if (key || clear || counterSuffix) history.fill(0);
     if (key) [this.keyed[i], this.spent[i]] = [true, -1];
     // The word mirrors by +0xdf51 (0x414368), which the step's retarget turns
     // along with this tick's word (0x40e6df): it reads the nearest now.
@@ -1340,6 +1353,7 @@ export class Match {
     if (this.fighters.indexOf(f) >= this.nativeCount) return;
     const { battle } = this;
     if (!battle) return;
+    updateStoryWind(this, f);
     const slot = this.slots[this.fighters.indexOf(f)];
     const caught = by || f.caught;
     const striker =
@@ -1476,11 +1490,23 @@ export class Match {
       this.passes(f, f, e),
     );
     if (test) return this.enterSource(f, test.action, test.offset);
+    // The last pulse tints him even if round-end cleanup already cleared
+    // the absorbed copies. Always reset the tint on leaving REBIRTH.
+    if (f.who === 'fivetimes' && f.branch === 18120) {
+      f.wake.absorbed = undefined;
+      f.color = NORMAL_COLOR;
+    }
     if (f.wings && action !== 'script') foldWings(this, f);
     if (f.who === 'dora' && action !== 'script') f.pierceCastTick = undefined;
     if (action !== 'jump') f.jump = 0;
     // KO Normal's PC 607 adds ten stop ticks to the other fighter.
     if (action === 'down' && this.koHolds(f)) this.pauseOthers(f, 10);
+    // Several contacts can queue one reaction before the next tick.
+    if (action === 'hit' || action === 'hitRapid' || action === 'hitPull')
+      f.recoilIndex =
+        action === 'hitPull' ? 1 : Math.max(0, f.contactsTaken - 1);
+    f.rapidHits =
+      action === 'hitRapid' || action === 'airHitRapid' ? f.rapidHits + 1 : 0;
     f.action = action;
     f.age = 0;
     f.connected = false;
@@ -1521,6 +1547,7 @@ export class Match {
       f.entry = 0;
       f.broke = null;
       f.grabbed = null;
+      f.cast++;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -2477,6 +2504,7 @@ export class Match {
           z: event.z,
           super: Boolean(actor.super),
           entry: actor.entry,
+          cast: actor.cast,
         });
         break;
       // Authored (HPA-1267): a timed state (rules/timed.ts).
@@ -2532,6 +2560,28 @@ export class Match {
         if (actor === self && !this.winner && !this.picking)
           this.cue(owner, wakeEvent(self, event.gap, this.roundTicks));
         break;
+      case 'absorb':
+        if (actor === self) {
+          self.wake.absorbed = {
+            copies: self.wake.waiting,
+            ticks: event.ticks,
+          };
+          self.wake.waiting = [];
+        }
+        break;
+      case 'pulse':
+        if (
+          actor === self &&
+          self.wake.absorbed &&
+          self.hp > 0 &&
+          !this.winner &&
+          !this.picking
+        )
+          this.gainLife(
+            self,
+            lifeAmount(self, event.life + self.wake.absorbed.copies.length),
+          );
+        break;
       case 'rally':
         if (actor === self) {
           const { dashes, cue } = wakeRally(
@@ -2548,9 +2598,20 @@ export class Match {
       // object where it stood, in no slot, or is only gone.
       case 'spend':
         if (actor === self)
-          for (const { x, y, facing } of wakeSpend(self))
+          for (const { x, y, facing } of wakeSpend(
+            self,
+            event.fill,
+            this.stageWidth,
+          ))
             this.spawnObject(
-              { x, y, facing, super: actor.super, entry: actor.entry },
+              {
+                x,
+                y,
+                facing,
+                super: actor.super,
+                entry: actor.entry,
+                cast: actor.cast,
+              },
               owner,
               { ...event, flags: 6, x: 0, y: 0, slot: 0 },
             );
@@ -2574,6 +2635,7 @@ export class Match {
         if (child) {
           child.super = self.super;
           child.entry = actor.entry;
+          child.cast = actor.cast;
           chargeStick(self, this.effects, child);
         }
         break;
@@ -2935,24 +2997,53 @@ export class Match {
                 this.delete(e),
               )
             : 0;
+          // SKY BREAK's first five contacts keep the striker suspended.
+          // The dive releases the hold (stop -1) before its lethal hit.
+          const counter = actor === self && stockCounterHit(self, other);
+          const heldHit = counter && other.hitStop === -1;
           const damage = this.loseLife(
             other,
-            outgoingDamage(this, self, other, -event.otherLife + bonus),
+            outgoingDamage(
+              this,
+              self,
+              other,
+              clockDamage(this, self, actor, -event.otherLife) + bonus,
+            ),
+            1,
+            heldHit,
           );
           self.hits++;
           self.damage += damage;
+          if (counter) {
+            other.struck++;
+            // A held fighter never enters a hit pose. Play just the sound
+            // from their own light/heavy reaction until the dive takes over.
+            if (heldHit) {
+              const pose = other.struck % 2 ? 'hit' : 'hitHeavy';
+              const sound = animationFrame(pose, 0, other.who).events?.find(
+                (e) => e.op === 'sound',
+              );
+              if (sound)
+                this.runEvent(other, this.fighters.indexOf(other), sound);
+            }
+            // The count floats up. Keep it beside the passes and below the HUD.
+            this.showCount(self, other, {
+              x: other.x + self.facing * 150,
+              y: Math.max(-285, other.y - 120),
+            });
+          }
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);
         addPower(other, event.otherPower);
         break;
       case 'color': {
-        const { mode, r, g, b, fade } = event;
+        const { mode, r, g, b, fade } = wakeColored(self, event);
         actor.color = { mode, r, g, b, fade };
         break;
       }
       case 'trail':
-        actor.trail = startTrail(event);
+        actor.trail = startTrail(wakeColored(self, event));
         break;
       // Authored (HPA-1356): SHUWA's clock takes the writes to his lamp's.
       case 'variable':
@@ -3301,6 +3392,7 @@ export class Match {
           facing: f.facing,
           super: fuse.super,
           entry: fuse.entry,
+          cast: fuse.cast,
           mark,
           burst: true,
         },
@@ -3317,6 +3409,17 @@ export class Match {
       );
   }
 
+  private get commanderOpening() {
+    return (
+      this.battle &&
+      !this.br &&
+      this.fighters.length === 2 &&
+      // DoraEmon has no card and needs the camera walls for his charge.
+      this.fighters[1].who !== 'dora' &&
+      this.fighters.some((f) => f.who === 'fivetimes' && f.opening)
+    );
+  }
+
   /** @internal */
   spawnObject(
     parent: Spawner,
@@ -3330,12 +3433,23 @@ export class Match {
     // demo 23's global 10 and intro branch intact (MASA and 3-TIMES read
     // them); only these screen banners are not spawned.
     if (
-      this.br &&
       'action' in parent &&
       parent.action === 'script' &&
       vsIntroCutIn(event)
-    )
-      return;
+    ) {
+      if (this.br) return;
+      // Story has no 2P face to select the right-hand opening. Move
+      // only the rival's two card layers to their matching 2P scripts
+      // (SAIBA 54 → 55, 5-TIMES 86 → 87), keeping both stage paths.
+      if (owner === 1 && this.commanderOpening)
+        event = {
+          ...event,
+          action: event.action + 1,
+          x: 640,
+          y: 450,
+          z: event.z + 2,
+        };
+    }
     // A stage object's children are stage objects (0x412c40): on the stage
     // whatever flag 0x40 says (0x412b38), in no slot (0x412a7b, 0x412c99),
     // and scrolled by their own start records.
@@ -3387,6 +3501,7 @@ export class Match {
       // and for the move it was, which the move memory reads).
       super: parent.super,
       entry: parent.entry,
+      cast: parent.cast,
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
       burst: parent.burst,
@@ -3399,6 +3514,12 @@ export class Match {
     // timed state (rules/bound.ts).
     const bind = stage || parent.echo ? null : binds(clip, who);
     if (bind) child.bound = boundTo(this.fighters[owner], bind);
+    // The released victim has already taken the grab's damage. Keep that
+    // exclusion on the wave even if another fighter interrupts its owner.
+    if (who === 'fivetimes' && clip === 18112) {
+      const victim = this.fighters[owner].grabbed;
+      child.met = victim ? [victim] : [];
+    }
     this.take(child);
     return child;
   }
@@ -3679,11 +3800,12 @@ export class Match {
   // reaches it (0x40f0d0): a box takes every victim it reaches that tick.
   private boxContact(source: Fighter | Effect, owner: number) {
     if (source.connected) return [];
-    // Authored (HPA-1080): a called afterimage meets each fighter it crosses
-    // once, so it never counts as connected.
-    const met = 'clip' in source ? source.dash?.met : undefined;
+    const { met, splashed } = 'clip' in source ? source : {};
     return this.fighters.flatMap((target, i) =>
-      this.hostile(owner, i) && target.shown && !met?.includes(target)
+      this.hostile(owner, i) &&
+      target.shown &&
+      !met?.includes(target) &&
+      !splashed?.includes(target)
         ? this.contact(source, owner, target)
         : [],
     );
@@ -3827,8 +3949,11 @@ export class Match {
           (guarding && this.grabsUnguarded(source, target, crouching)) ||
           (source === attacker && opensHold(attacker.onHit, attacker.who)),
         // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
-        // has caught, who is all it meets until it ends (rules/grab.ts).
+        // has caught, who is all it meets until it ends but for the splash of
+        // its objects (rules/grab.ts). A shock is none: the move that would
+        // take its victim out of it (ZIRO's 433) never takes a bystander.
         grabbed: attacker.grabbed,
+        splash: 'clip' in source && reaction?.action !== 'shock',
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -3988,6 +4113,20 @@ export class Match {
       : {};
   }
 
+  // A knockdown is a chance to heal even without copies. Otherwise
+  // wait for two copies or urgent need, and room away from every opponent.
+  private canRebirth(f: Fighter, seat: number) {
+    if (f.hp <= 0 || f.hp >= f.maxHp / 2) return false;
+    let knockdown = false;
+    for (const [i, foe] of this.fighters.entries()) {
+      if (!foe.shown || foe.hp <= 0 || !this.hostile(seat, i)) continue;
+      if (foe.action === 'knockdown' || foe.action === 'bounceDown') {
+        if (foe === f.target) knockdown = true;
+      } else if (Math.abs(foe.x - f.x) < 420) return false;
+    }
+    return knockdown || f.wake.waiting.length >= 2 || f.hp <= f.maxHp / 4;
+  }
+
   // 0x411867: the CPU (0x411270) runs at the start of its fighter's step,
   // which skips it while entering a queued action (0x412327), stopped
   // (0x412390) or held by op 0x07 (+0x40 at -1, 0x412397).
@@ -4011,6 +4150,7 @@ export class Match {
           learned: memoryRead(f, MEMORY_LEARNED),
           wind: this.wind.dir || this.wind.resume,
           br: this.br,
+          rebirth: f.who === 'fivetimes' && this.canRebirth(f, i),
           crowd:
             this.br &&
             this.fighters.some(
@@ -4097,7 +4237,9 @@ export class Match {
     // (rules/phase.ts, phaseDue): a command he made on the tick of the blow
     // that made him due, which that blow knocked him out of, would else come
     // out as his reaction ends, safe, and no hit could stop it.
-    if (phaseDue(f)) return false;
+    // A B.R. knockout is final. A downed seat can still step before the
+    // result is read, but must not start a new attack such as VOLTEKKA.
+    if (phaseDue(f) || (this.br && f.downed)) return false;
     const found = scan(
       history,
       {
@@ -4151,6 +4293,7 @@ export class Match {
     // Authored (B.R. CHAOS multi-catch): a command is a new move, which may
     // grab anyone: the one it cancels had its victim (rules/grab.ts).
     f.grabbed = null;
+    f.cast++;
     // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
@@ -4340,7 +4483,9 @@ export class Match {
       [action, stop, attackerStop, own] = [
         'launchAway',
         13,
-        13,
+        // Authored: a blow that stops nobody (a splash, an afterimage's) still
+        // does not.
+        attackerStop && 13,
         twin(f.who, HISA),
       ];
     // FB's op 0x16 (PC 1443) enters heavy air hit off the floor after its op
@@ -4764,7 +4909,24 @@ export class Match {
     const events = [...entry, ...(pose.events ?? [])];
     f.entered = pose;
     if (f.action === 'script') return;
-    for (const event of events) this.runEvent(f, index, event);
+    const flinches = (CHARACTERS[f.who] as FighterData).hitImpact?.flinches;
+    for (const event of events) {
+      if (event.op === 'sound' && flinches && event.index === flinches[0]) {
+        // Voice only the first, seventh and thirteenth pulses. All impact
+        // effects still play, and a launch can always take the voice channel.
+        const rapid = f.rapidHits;
+        if (rapid && rapid !== 1 && rapid !== 7 && rapid !== 13) continue;
+        const alternate = rapid
+          ? rapid === 7
+          : f.contactsTaken > 0 && f.contactsTaken % 2 === 0;
+        this.sounds.push({
+          owner: index,
+          index: flinches[alternate ? 1 : 0],
+          // Use the mixer's existing priority for calls during a flurry.
+          ...(rapid ? { voice: true } : {}),
+        });
+      } else this.runEvent(f, index, event);
+    }
   }
 
   step(
@@ -5105,7 +5267,12 @@ export class Match {
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
     const view = this.view();
     const aim = this.aim();
-    stageWalls = Boolean(this.battle && !(this.battle.letterings & 4));
+    // The Commander and his Story rivals step in from the stage walls.
+    // Clamping that setup to the viewport makes them pass each other
+    // behind the panels and salute with their backs to one another.
+    stageWalls = Boolean(
+      this.battle && (!(this.battle.letterings & 4) || this.commanderOpening),
+    );
     // Authored (HPA-1236): while a seat plays its opening under the camera's
     // walls (the Vs. modes), the camera keeps to the middle 1280 of a wider
     // stage, so a VS round on Z Carrier Deck opens as a 1280 stage's does,
@@ -5251,7 +5418,11 @@ export class Match {
         echoStep(f, this.roundTicks);
         // Authored (HPA-1080): his waiting afterimages fade, but for a
         // super's freeze (rules/wake.ts).
-        if (!this.freeze) wakeStep(f);
+        if (!this.freeze)
+          wakeStep(
+            f,
+            this.fighters.slice(0, owner).some((o) => o.who === f.who),
+          );
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
@@ -5510,7 +5681,7 @@ export class Match {
         if (this.freeze && target.hitStop > 0) return true;
         if (--burst.delay) return true;
       }
-      burst.delay = BEAT;
+      burst.delay = burst.beat;
       do {
         const loss = Math.ceil(burst.damage / burst.remaining);
         burst.damage -= loss;
@@ -5530,7 +5701,7 @@ export class Match {
       const last = !burst.remaining || !target.hp;
       // Use the light axe spark between contacts to keep launches legible.
       this.spark(f, 274, { x: x + facing * dx, y: y + dy, facing });
-      if (last) this.showCount(f, target, { x, y });
+      if (last || burst.beat === SHOT_BEAT) this.showCount(f, target, { x, y });
       return !last;
     });
   }
@@ -5551,8 +5722,8 @@ export class Match {
     // attacks can trade.
     // Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter,
     // the nearest along the floor, guarding or free, and a move that has caught
-    // one meets only him until it ends; the contacts dropped meet nothing
-    // (rules/grab.ts).
+    // one meets only him until it ends, but for the splash of its objects; the
+    // contacts dropped meet nothing (rules/grab.ts).
     const contacts = oneGrab(
       [
         ...this.fighters.flatMap((f, i) =>
@@ -5599,6 +5770,10 @@ export class Match {
     // Authored (HPA-1010): the contacts a fighter the first of them made safe
     // refuses, which land nothing and take no handler either.
     const refused = new Set<(typeof contacts)[number]>();
+    // The splashes of a grabbing move on bystanders, which leave the object
+    // and the grabber as they are for the victim: the box stays unspent, no hit
+    // handler or stop comes of them, and no cancel opens.
+    const splashes = new Set<(typeof contacts)[number]>();
     for (const contact of contacts) {
       const {
         f,
@@ -5635,8 +5810,12 @@ export class Match {
         this.queueKey(target, counter);
         continue;
       }
-      if ('clip' in source && source.dash) source.dash.met.push(target);
-      else source.connected = true;
+      const met = 'clip' in source ? source.met : undefined;
+      met?.push(target);
+      if ('clip' in source && ofGrab(source, f) && target !== f.grabbed) {
+        splashes.add(contact);
+        (source.splashed ??= []).push(target);
+      } else if (!met) source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
@@ -5645,11 +5824,14 @@ export class Match {
       // a called one's (rules/wake.ts), which, carrying no command entry, a
       // memory never knows either.
       const echoed = 'clip' in source && (source.echo || source.dash);
-      if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
-        continue;
+      // A splash he turns aside stays for the victim it is meant for.
+      const cut = (e: Effect) => {
+        if (!splashes.has(contact)) this.cut(e);
+      };
+      if (!error && !echoed && memoryMeets(this, contact, cut)) continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
-      if (f.contact && !echoed) f.contact = 2;
+      if (f.contact && !echoed && !splashes.has(contact)) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
         // Authored (HPA-1357): a giant keeps facing where he faces, and so
@@ -5664,7 +5846,7 @@ export class Match {
       // (rules/grab.ts). An object's grab links no hold of the owner's
       // (`meet`), so it names none.
       if (body && contact.grab) f.grabbed ??= target;
-      if (damaging) source.hitStop = 0;
+      if (damaging && !splashes.has(contact)) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).
       formHit(target, source);
@@ -5691,18 +5873,21 @@ export class Match {
           : 1;
       const first = Math.ceil(total / times);
       const loss = this.applyLoss(target, first, { remaining: total - first });
-      if (times > 1)
+      const beat = times > 1 ? strikeBeat(source) : 0;
+      if (beat) {
         this.flurries.push({
           f,
           target,
           facing,
           x: x - target.x,
           y: y - target.y,
-          delay: BEAT,
+          delay: beat,
+          beat,
           remaining: times - 1,
           damage: total - loss,
           triggeredPhase: phaseSafe(target),
         });
+      }
 
       // Authored (HPA-1357): a giant that stands takes the damage and the
       // hit's spark, and no reaction: no stop, count, reeling or turn. So
@@ -5716,6 +5901,7 @@ export class Match {
       }
       f.damage += loss;
       if (!blocked) f.hits++;
+      const stop = splashes.has(contact) ? 0 : attackerStop;
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
@@ -5726,13 +5912,12 @@ export class Match {
       // victim KOs again, scoring again, but a box without damage takes
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
-      else if (stands)
-        this.standStruck(target, reaction, own, attackerStop, bonus);
+      else if (stands) this.standStruck(target, reaction, own, stop, bonus);
       else if (!(this.br && target.hp === 0)) {
         // Authored (HPA-1080): his own timeline is a script as the leap's are.
         target.vault = null;
         if (timeline) this.queueKey(target, timeline);
-        else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
+        else this.queue(target, reaction!, hitStop, stop, bonus, own);
       }
       if (!blocked && !stands && f.who === 'saiba')
         wingHit(this, f, source, target);
@@ -5757,8 +5942,8 @@ export class Match {
         impact: effect,
         spark: { kind: box.kind, blocked },
       });
-      // One label per contact, once the last strike has landed.
-      if (!blocked && strength && times === 1)
+      // Count each spaced projectile impact. Short flurries share one label.
+      if (!blocked && strength && (!beat || beat === SHOT_BEAT))
         this.showCount(f, target, centre);
     }
     // 0x40f36a: a player's box meeting an object's body queues its hit
@@ -5838,7 +6023,8 @@ export class Match {
     for (const contact of contacts) {
       const { f, blocked, source, error } = contact;
       if (error || refused.has(contact)) continue;
-      if ('clip' in source) this.handle(source, blocked);
+      if ('clip' in source && !splashes.has(contact))
+        this.handle(source, blocked);
       const handler = blocked ? f.onGuard : f.onHit;
       const met = this.met(f);
       if (

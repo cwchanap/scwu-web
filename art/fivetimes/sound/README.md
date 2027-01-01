@@ -29,9 +29,24 @@ on those steps and let the next step interrupt the previous line. The five isola
 because donor sounds do not have the authored `voice-` filename prefix. Avoid applying an extra
 generic effect gain to the dialogue or wake sounds.
 
+## Commander entrance
+
+Action 18130 uses four original Sound effects from the same DVC directory as the wake.
+The charge and combat moves keep their old sounds. The five pulses share a single clip
+so the next pulse can overlap the previous decay without restarting its channel.
+During a mirror entrance the two players share the gain of each simultaneous cue.
+
+| Tick | Clip                    | Event                        | Gain |
+| ---: | ----------------------- | ---------------------------- | ---: |
+|    0 | `commander-descent.wav` | Thrusters and braking        | 0.57 |
+|   60 | `commander-landing.wav` | Metal impact and shockwave   | 0.68 |
+|   68 | `commander-star.wav`    | Five pulses, 80 ms apart     | 0.26 |
+|   87 | Original voice 30       | Round-start line             | 0.54 |
+|  139 | `commander-axe.wav`     | Plasma sweep into the salute | 0.42 |
+
 ## Wake effects
 
-Pull `art/fivetimes/game/sound.dvc` with DVC. It contains only these unchanged mono 22,050 Hz
+Pull `art/fivetimes/game/sound.dvc` with DVC. Alongside the entrance clips it contains these unchanged mono 22,050 Hz
 16-bit PCM effects from the [ElevenLabs session](https://elevenlabs.io/app/flows/5raL0CbrVcUWFO8ool7j).
 
 | File              | Trigger         | Seconds | ElevenLabs take        |

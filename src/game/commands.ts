@@ -935,6 +935,7 @@ export function commanded(
   steps: readonly number[],
   window: number,
   params: readonly number[] = [],
+  stopAtDown = false,
 ) {
   let k = steps.length - 1;
   while (k >= 0 && !(steps[k] & 0x2000)) k--;
@@ -952,6 +953,10 @@ export function commanded(
   let backLeft = 0;
   for (let t = now; t > now - window; t--) {
     const word = history[t] ?? 0;
+    // For 5-TIMES and DELTA, down between dash taps belongs to a motion.
+    // Only check while tracing back from the second tap to the first.
+    if (stopAtDown && k < steps.length - 1 && (word & 15) === DOWN)
+      return false;
     const type = steps[k] >> 14;
     let matched = false;
     if (!type) matched = stepMatches(steps[k], word, history[t - 1] ?? 0);
@@ -995,6 +1000,24 @@ export function commanded(
   return false;
 }
 
+// Accept the last direction and button together at the same priority as a
+// separate press. DELTA's longer H motions must still beat their suffixes.
+function simultaneousFinishes(who: Who, actions: number[]) {
+  if (!CHARACTERS[who]) return [];
+  return entriesOf(who).map(({ near, steps }) => {
+    if (!actions.includes(near)) return;
+    return [...steps.slice(0, -2), steps.at(-2)! | steps.at(-1)!];
+  });
+}
+const fiveFinishes = simultaneousFinishes(
+  'fivetimes',
+  [18070, 238, 18120, 18080],
+);
+const deltaFinishes = simultaneousFinishes(
+  'delta',
+  [17120, 17130, 17064, 17180],
+);
+
 // 0x410060, in free actions and op 0x1e windows: the first entry in table
 // order whose steps match and that has an action for the fighter. Airborne
 // it takes the air action, though none within 50 source pixels of the floor
@@ -1008,11 +1031,25 @@ export function scan(
 ): { entry: number; stance: Stance } | null {
   if (fighter.landing) return null;
   const now = history[history.length - 1];
+  const finishes =
+    who === 'delta'
+      ? deltaFinishes
+      : who === 'fivetimes'
+        ? fiveFinishes
+        : undefined;
   for (const [index, entry] of entriesOf(who).entries()) {
     if (!entry.window) continue;
     // An entry without steps ends the scan (0x410141).
     if (!entry.steps.length) return null;
-    if (!commanded(history, entry.steps, entry.window, entry.params)) continue;
+    const together = finishes?.[index];
+    const dash =
+      (who === 'fivetimes' && (entry.near === 11 || entry.near === 12)) ||
+      (who === 'delta' && (entry.near === 13 || entry.near === 14));
+    if (
+      !commanded(history, entry.steps, entry.window, entry.params, dash) &&
+      !(together && commanded(history, together, entry.window))
+    )
+      continue;
     // 0x41073e: matching a command whose window exceeds 29 clears all but
     // the last 20 ticks, whether or not it has an action.
     if (entry.window > 29) history.fill(0, 0, history.length - 20);
@@ -1026,7 +1063,7 @@ export function scan(
             ? 'near'
             : 'far';
     // Authored (HPA-1356): SHUWA's SWING (←↓→H) and ULTRA SWING (→↓←→↓←G)
-    // do nothing, rather than BARRIER's ↓→H or ULTRA SLASH's ↓←G inside
+    // do nothing, rather than ULTRA CATCH's ↓→H or ULTRA SLASH's ↓←G inside
     // them. The motion is used up: the ticks before this one keep only the
     // buttons held now, so neither it nor its press enters anything later.
     if (stance && entry.swallows?.includes(stance)) {

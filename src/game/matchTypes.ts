@@ -101,6 +101,10 @@ export interface Fighter {
   struck: number;
   // Damage decay counts each contact once, even when it displays several hits.
   contactsTaken: number;
+  // The active recoil keeps its chain index until the next reaction starts.
+  recoilIndex: number;
+  // Consecutive rapid reactions, independent of preceding punches or kicks.
+  rapidHits: number;
   hits: number;
   damage: number;
   power: number;
@@ -258,6 +262,10 @@ export interface Fighter {
   // he leaves `script`, or a command begins another): the next one may grab
   // anyone.
   grabbed: Fighter | null;
+  // Counts his moves, up where `grabbed` clears: an object keeps the count it was
+  // made under (`Effect.cast`), which tells the grabbing move's from an earlier
+  // one's.
+  cast: number;
   // Authored (HPA-1010): the fighters his own boxes landed on, unguarded, in the
   // last hit test, which a `daze` in the hit handler that test queued stuns:
   // each of them, and not the one he last met (`caught`), nor the owner of an
@@ -356,6 +364,7 @@ export type Spawner = {
   spark?: Effect['spark'];
   // Authored (HPA-1009): the command entry its spawner was in.
   entry?: number;
+  cast?: number;
   mark?: Mark;
   burst?: boolean;
   // Authored (HPA-1010): the afterimage it belongs to (rules/echo.ts).
@@ -435,6 +444,8 @@ export interface Effect {
   // Authored (HPA-1009): the command entry its owner was in when it was made,
   // which the move memory reads as the move it belongs to.
   entry?: number;
+  // Authored: its owner's `cast` when it was made (rules/grab.ts).
+  cast?: number;
   // Authored (HPA-1267): the floor mark it draws (its spawner's, or the one a
   // mark event made it for), and the closing script (handler slot 6) it
   // enters when that mark closes (rules/marks.ts).
@@ -452,6 +463,11 @@ export interface Effect {
   // Authored (HPA-1080): a called afterimage of its owner's wake on its way
   // (rules/wake.ts).
   dash?: Dash;
+  // Called copies and FIVE-POINT COMET's shockwave hit each fighter once.
+  met?: Fighter[];
+  // Bystanders a grabbing move's object has struck since its box last armed:
+  // they do not use the box up, which stays for the victim (rules/grab.ts).
+  splashed?: Fighter[];
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };

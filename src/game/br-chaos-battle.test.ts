@@ -17,7 +17,7 @@ import { BOSS_PLAYERS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import type { Slot } from './story';
-import { RYUKO, enter, knockOut, spawn, strike } from './testing';
+import { RYUKO, enter, knockOut, objects, spawn, strike } from './testing';
 
 // A seed whose pair lane opens on KIKI and CHUNG (seats 2 and 3), the pair
 // the lane tests below were written against; the pool's seeded order moves
@@ -226,7 +226,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -239,7 +239,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -531,7 +531,7 @@ describe('CHAOS permanent fighters', () => {
     expect(chung.present).toBe(false);
     expect(kiki.who).toBe('kiki');
     expect(kiki.downed || kiki.hp < mark).toBe(true);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
     expect(one.hp).toBeGreaterThan(0);
 
     const readyAll = () => true;
@@ -703,10 +703,12 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 49, 4, 53],
-    ['ryuko', true, 48, 5, 53],
-    ['zmega', false, 51, 2, 53],
-    ['zmega', true, 50, 3, 53],
+    ['ryuko', false, 51, 2, 53],
+    ['ryuko', true, 50, 3, 53],
+    ['zmega', false, 53, 0, 53],
+    ['zmega', true, 52, 1, 53],
+    ['rario', false, 53, 0, 53],
+    ['rario', true, 52, 1, 53],
   ] as const)(
     '%s with brNoPartner=%s starts with %i fighters and allows %i summons (%i total)',
     (who, brNoPartner, natives, summons, total) => {
@@ -741,10 +743,10 @@ describe('CHAOS permanent fighters', () => {
       const match = open('zmega');
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
       const { fighters } = match;
-      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 5 bosses and the
+      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 7 bosses and the
       // mate (RARIO) on the 1P's side.
       const pairs = match.battle!.chaos!.pairCount;
-      const mate = pairs + 16;
+      const mate = pairs + 18;
       expect(pairs).toBe(34);
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
@@ -762,9 +764,11 @@ describe('CHAOS permanent fighters', () => {
       while (match.canSummon) expect(match.summon('zaku', -1)).toBeTruthy();
       expect(match.fighters).toHaveLength(53);
       expect(match.canSummon).toBe(false);
+      // With the partner the last seat is RARIO. Without it the last
+      // seat is the enemy summon added above.
       const last = 52;
       for (const other of [0, mate - 1]) {
-        const expected = other === 0;
+        const expected = brNoPartner ? other === 0 : other !== 0;
         expect(match['hostile'](last, other), `${last} → ${other}`).toBe(
           expected,
         );
@@ -776,8 +780,8 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', 47],
-    ['zmega', 49],
+    ['ryuko', 49],
+    ['zmega', 51],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {
@@ -989,6 +993,15 @@ describe('CHAOS grabs', () => {
     freed: true,
   };
 
+  // A bystander the objects of the move strike: he takes a reaction, and is
+  // never held.
+  const SPLASHED = {
+    held: false,
+    superHeld: false,
+    queued: true,
+    freed: true,
+  };
+
   // The one caught was held, then let go with the throw's damage, all as in a
   // one-on-one (`alone`: the same move with the other fighter out of reach);
   // the other was never touched, over the whole move.
@@ -1112,9 +1125,10 @@ describe('CHAOS grabs', () => {
   // on a bystander, who was put in the hold, thrown or struck, and a later
   // grab took the nearer of the two. The move keeps its one victim
   // (`Fighter.grabbed`), who is first among what it reaches, and from then
-  // until it ends its blows, throws and shots meet no one else: the bystander
-  // is never held, thrown or hurt over the whole move, its finishing blows
-  // included, and the victim gets what a one-on-one gives him.
+  // until it ends its blows and throws meet no one else: the bystander is never
+  // held, thrown or hurt over the whole move, its finishing blows included, and
+  // the victim gets what a one-on-one gives him. Only the move's objects strike
+  // the bystander too: DST's missiles.
   const ONE_VICTIM = [
     // [name, who, move, the bystander's gap]
     ['FENG Chuck 228 (ending 236, apply)', 'feng', 228, 65],
@@ -1169,8 +1183,11 @@ describe('CHAOS grabs', () => {
       expect(lone[1]).toEqual(UNTOUCHED);
       expect(foes[0]).toEqual(lone[0]);
       // The bystander is never in the hold, queued a reaction, thrown or hurt,
-      // before the victim is let go or after.
-      expect(foes[1]).toEqual(UNTOUCHED);
+      // before the victim is let go or after, but by the missiles.
+      if (move === RYUKO.dst) {
+        expect(foes[1]).toMatchObject(SPLASHED);
+        expect(foes[1]!.total).toBeGreaterThan(0);
+      } else expect(foes[1]).toEqual(UNTOUCHED);
     },
   );
 
@@ -1213,7 +1230,8 @@ describe('CHAOS grabs', () => {
       expect(lone[0]!.total).toBeGreaterThan(100);
       expect(lone[1]).toEqual(UNTOUCHED);
       expect(foes[0]).toEqual(lone[0]);
-      expect(foes[1]).toEqual(UNTOUCHED);
+      // The super's objects reach the farther one, whom it never holds.
+      expect(foes[1]).toMatchObject(SPLASHED);
     },
   );
 
@@ -1260,11 +1278,9 @@ describe('CHAOS grabs', () => {
       expect(life[i]! - f.hp, f.who).toBeGreaterThan(0);
   });
 
-  // A shot of the grabber's in flight as his move catches a fighter is a
-  // source of its own: its contacts are read before the catch names the
-  // victim, so on the tick of the catch it still hits whom it reaches, and
-  // from the next tick it passes through all but the victim.
-  it('lets a shot of the grabber’s hit another on the tick of the catch, not after', () => {
+  // A shot of the grabber's in flight as his move catches a fighter hits whom it
+  // reaches, on the tick of the catch and after.
+  it('lets a shot of the grabber’s hit another while he holds his victim', () => {
     const run = (spawnAt: number, victim: number) => {
       const { match, one, leader, zaku } = crowd();
       Object.assign(leader, { x: 1000, y: 0, facing: 1 as const });
@@ -1290,11 +1306,44 @@ describe('CHAOS grabs', () => {
     // With no one caught, the axe hits ZAKU on either tick.
     expect(run(0, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
     expect(run(1, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
-    // The Chuck catches the 1P on its first tick: an axe meeting ZAKU then
-    // hits him, one meeting him a tick later passes through.
+    // The Chuck catches the 1P on its first tick.
     expect(run(0, 100)).toEqual({ caught: 0, lost: 30 });
-    expect(run(1, 100)).toEqual({ caught: 0, lost: 0 });
+    expect(run(1, 100)).toEqual({ caught: 0, lost: 30 });
   });
+
+  // The shot may be of the same command as the grab, or both of none.
+  it.each([0, 6])(
+    'spends an axe an earlier move threw on the bystander it hits, both moves of entry %i',
+    (entry) => {
+      const { match, one, leader, zaku } = crowd();
+      for (const [f, x] of [
+        [leader, 1000],
+        [one, 400],
+        [zaku, 1500],
+      ] as const) {
+        match.action(f, 'idle', true);
+        const facing: -1 | 1 = f === leader ? 1 : -1;
+        Object.assign(f, { x, y: 0, facing, hitStop: f === leader ? 0 : 500 });
+      }
+      enter(match, leader, RYUKO.axeThrow);
+      leader.entry = entry;
+      for (let t = 0; t < 40 && !objects(match, RYUKO.axe, 1).length; t++)
+        match.step({}, {});
+      const [axe] = objects(match, RYUKO.axe, 1);
+      while (axe!.x < 1250) match.step({}, {});
+      // The axe flies above a ZAKU on the floor.
+      zaku.y = -80;
+      match.action(leader, 'idle', true);
+      Object.assign(one, { x: leader.x + 100, y: 0 });
+      strike(match, leader, RYUKO.grab);
+      leader.entry = entry;
+      const life = zaku.hp;
+      for (let t = 0; t < 100 && zaku.hp === life; t++) match.step({}, {});
+      expect(leader.grabbed).toBe(one);
+      expect(life - zaku.hp).toBe(30);
+      expect(axe!.connected).toBe(true);
+    },
+  );
 
   it('keeps a strike on every fighter it reaches', () => {
     const { match, one, leader, zaku } = crowd();

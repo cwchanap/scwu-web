@@ -1,39 +1,46 @@
 # SAIBA voice and effects · HPA-1049
 
-The 35 one-shots in `../game/sound/` are original ElevenLabs recordings.
+The 38 one-shots in `../game/sound/` are original ElevenLabs recordings.
 [Production flow](https://elevenlabs.io/app/flows/cXMwY1TrrhSQYe0LZiPv) · No music or game audio was sampled.
-HPA-1053 wired them: the `cues`, `sounds` and `volumes` of `../game/spec.json` say which tick plays which.
+HPA-1053 wired the initial 35 clips. The `cues`, `sounds` and `volumes` of `../game/spec.json` say which tick plays which.
 SANCTUS and OVERSHADOW have no line of their own, and her kicks keep the cast's whoosh.
 
 ## Voice
 
 The owner chose audition A, **SAIBA (SCWU fighter)**, ID `pjZs79M5Wsd8NebrDY47`.
-All 15 clips use this voice with `eleven_v4` in Japanese, including the reactions.
+All 18 voice clips use this voice with `eleven_v4` in Japanese, including the reactions.
 The voice design prompt was
 
 > Japanese adult female voice. Calm, warm and a little distant, serene and unhurried, with a choir-soloist clarity. A majestic boss who plays an angel in the cathedral pageant. Her lines sound like lines from the pageant. Supers are announced, never yelled. Never comic, never shouts in anger. Not a little-girl voice and not a villain.
 
 The table includes the audio direction tags. Each line uses one of two takes at
-its original pitch and speed. Trim outer pauses and isolate one breath for medium
-attack and one voiced reaction for the hit.
+its original pitch and speed. The [entrance and reactions](https://elevenlabs.io/app/flows/LoiQ6r3kQTHp2Tzvvvyp) keep the original hit as a short flinch.
+The cut-in line means “Let there be light.” It starts on the portrait in VS and before the gust in the CPU intro.
+Whole-file RMS is −14 dBFS for the entrance, −13.8 for the flinch, −11.9 for the heavy hit and −11.6 for the knockdown.
+The previous hit measured −15.5 dBFS. The three reactions still play at 80% volume.
+The 1.34 s KO cry uses the first take.
+Its whole-file RMS is −13 dBFS and its loudest 100 ms measures −7.8 dBFS. It plays at full voice level on slot 16.
 
-| File                       | Cue                          | Source prompt                           | Generation             |
-| -------------------------- | ---------------------------- | --------------------------------------- | ---------------------- |
-| `voice-light.wav`          | Light attack                 | [short exhale] ふっ                     | `GU892PqWDsjPYAQCe3bj` |
-| `voice-medium.wav`         | Medium attack                | [exhales] はっ                          | `YLmtGdSjKyb0V5NYBMDh` |
-| `voice-heavy.wav`          | Heavy attack and Hit Up      | [sharp exhale] はあっ                   | `HxC6LzIStJ4XOzALw8iq` |
-| `voice-cats.wav`           | KURO · SHIRO · BOTH          | [warmly] クロ、シロ。                   | `OxXL4twZfX64DcZAZHfp` |
-| `voice-be-still.wav`       | BE STILL                     | [calmly] 静まれ。                       | `X6j1noi6mfjCTJhnr7vS` |
-| `voice-gone.wav`           | CUT · CUT · GONE, final step | [firmly] 去りなさい。                   | `c8YMa9O0KC2aNJnUf6FX` |
-| `voice-advent.wav`         | ADVENT                       | [solemnly] 降臨。                       | `brlTL2jlrtaIRv1kU5ZP` |
-| `voice-go-in-peace.wav`    | GO IN PEACE                  | [gently] 安らかに。                     | `RZBLLhPNoHHLaUBTI9Uy` |
-| `voice-cyflash.wav`        | CYFLASH                      | [announcing] サイフラッシュ。           | `4aspP5J3NBLglxV8Agci` |
-| `voice-akashic-buster.wav` | AKASHIC BUSTER               | [announcing] アカシック・バスター。     | `zxlpokBm4hlvZ6CXhBAT` |
-| `voice-fear-not.wav`       | FEAR NOT                     | [reassuringly] 恐れることはありません。 | `HuGtxk209youCCsimkVe` |
-| `voice-cosmo-nova.wav`     | COSMO NOVA                   | [solemnly] コスモ・ノヴァ。             | `nM2oKkqeY8gd48E9vov6` |
-| `voice-hit.wav`            | Hit and knockdown            | [gasps] あっ                            | `wzWpM0GA0lKYcpgOOsnz` |
-| `voice-ko.wav`             | KO                           | [fading] ああ…                          | `EWMms9hMg7ZPMQzKORb9` |
-| `voice-win.wav`            | Win                          | [puzzled] …ここは、どこでしょう。       | `NmByGiWAn1iy1e6OGYOT` |
+| File                       | Cue                          | Source prompt                                       | Generation             |
+| -------------------------- | ---------------------------- | --------------------------------------------------- | ---------------------- |
+| `voice-light.wav`          | Light attack                 | [short exhale] ふっ                                 | `GU892PqWDsjPYAQCe3bj` |
+| `voice-medium.wav`         | Medium attack                | [exhales] はっ                                      | `YLmtGdSjKyb0V5NYBMDh` |
+| `voice-heavy.wav`          | Heavy attack and Hit Up      | [sharp exhale] はあっ                               | `HxC6LzIStJ4XOzALw8iq` |
+| `voice-cats.wav`           | KURO · SHIRO · BOTH          | [warmly] クロ、シロ。                               | `OxXL4twZfX64DcZAZHfp` |
+| `voice-be-still.wav`       | BE STILL                     | [calmly] 静まれ。                                   | `X6j1noi6mfjCTJhnr7vS` |
+| `voice-gone.wav`           | CUT · CUT · GONE, final step | [firmly] 去りなさい。                               | `c8YMa9O0KC2aNJnUf6FX` |
+| `voice-advent.wav`         | ADVENT                       | [solemnly] 降臨。                                   | `brlTL2jlrtaIRv1kU5ZP` |
+| `voice-go-in-peace.wav`    | GO IN PEACE                  | [gently] 安らかに。                                 | `RZBLLhPNoHHLaUBTI9Uy` |
+| `voice-cyflash.wav`        | CYFLASH                      | [announcing] サイフラッシュ。                       | `4aspP5J3NBLglxV8Agci` |
+| `voice-akashic-buster.wav` | AKASHIC BUSTER               | [announcing] アカシック・バスター。                 | `zxlpokBm4hlvZ6CXhBAT` |
+| `voice-fear-not.wav`       | FEAR NOT                     | [reassuringly] 恐れることはありません。             | `HuGtxk209youCCsimkVe` |
+| `voice-cosmo-nova.wav`     | COSMO NOVA                   | [solemnly] コスモ・ノヴァ。                         | `nM2oKkqeY8gd48E9vov6` |
+| `voice-join.wav`           | Cut-in                       | [solemnly] 光あれ。                                 | `W6myvAwa1Ok5EwZKLpBZ` |
+| `voice-flinch.wav`         | Light hit and refused super  | [gasps] あっ                                        | `wzWpM0GA0lKYcpgOOsnz` |
+| `voice-hit.wav`            | Heavy hit                    | [sharp cry of pain] あぐっ！                        | `kfDFQn8xb2aPItGjMrfb` |
+| `voice-knockdown.wav`      | Launch and sweep             | [cries out in pain] ああっ！                        | `1wBx2GtfVDdkn0ZbO2Vb` |
+| `voice-ko.wav`             | KO                           | [cries out in pain] きゃあああっ……！ [breath fades] | `SWlE4qtJas9Pz9Qjg4d8` |
+| `voice-win.wav`            | Win                          | [puzzled] …ここは、どこでしょう。                   | `NmByGiWAn1iy1e6OGYOT` |
 
 ## Cats and effects
 

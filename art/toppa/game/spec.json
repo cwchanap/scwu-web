@@ -19,6 +19,7 @@
     "partner": "shuwa",
     "skipDemos": [40, 41]
   },
+  "placedFirst": ["78"],
   "stats": { "life": 440, "stocks": 3, "chip": 20 },
   "commands": {
     "keep": [10, 11, 12, 14, 15, 16, 17, 18, 19],
@@ -109,6 +110,10 @@
     }
   },
   "cutInputs": [35],
+  "scriptImages": {
+    "105": { "202": "en300-held" },
+    "107": { "202": "en300-held" }
+  },
   "clipImages": {
     "airGuard": { "131": "air-guard" },
     "airBlockHeavy": { "131": "air-guard" },
@@ -136,7 +141,8 @@
     "129": "dash-back",
     "130": "guard",
     "131": "crouch-guard",
-    "132": "hit",
+    "132": "en300-right",
+    "133": "en300-left",
     "136": "hit",
     "199": "hit",
     "200": "hit",
@@ -166,7 +172,11 @@
     "7001": "brace-low",
     "7002": "brace-air",
     "7003": "spent",
-    "7004": "kneel"
+    "7004": "kneel",
+    "7010": "recoil-head",
+    "7011": "recoil-body",
+    "7012": "recoil-stagger",
+    "7013": "recoil-recover"
   },
   "ui": {
     "portrait": "ui/portrait.png",
@@ -411,6 +421,7 @@
         "pose:88+19": 0
       }
     },
+    { "clip": "voice-flinch.wav", "replace": 26, "at": { "pose:88": 0 } },
     { "clip": "voice-hit.wav", "at": { "pose:79+15": 0, "pose:80+16": 0 } },
     {
       "clip": "voice-join.wav",
@@ -429,8 +440,45 @@
     { "clip": "voice-piercer-shout.wav", "at": { "16202": 203 } },
     { "clip": "voice-piercer-salute.wav", "at": { "16204": 33 } },
     { "clip": "voice-piercer-miss.wav", "at": { "16200": 55, "16201": 43 } },
-    { "clip": "voice-piercer-crowd.wav", "at": { "16203": 20 } }
+    { "clip": "voice-piercer-crowd.wav", "at": { "16203": 20 } },
+    {
+      "clip": "helmet-tok.wav",
+      "at": { "clip:hit": 1, "clip:hitHeavy": 4, "pose:79+15": 4 }
+    },
+    {
+      "clip": "wrench-drop.wav",
+      "at": { "clip:down": 0, "clip:knockdown": 0 }
+    },
+    {
+      "clip": "wrench-clank.wav",
+      "at": { "clip:hitHeavy": 2, "pose:79+15": 2 }
+    }
   ],
+  "hitImpact": {
+    "flinches": ["voice-flinch.wav", "voice-flinch-alt.wav"],
+    "chain": [
+      [
+        [7010, 10],
+        [7011, 7],
+        [7013, 13]
+      ],
+      [
+        [7011, 11],
+        [7013, 19]
+      ],
+      [
+        [7012, 10],
+        [7011, 6],
+        [7013, 14]
+      ]
+    ],
+    "heavy": [
+      [7010, 6],
+      [7012, 11],
+      [7011, 7],
+      [7013, 10]
+    ]
+  },
   "blockImpact": {
     "stand": 7000,
     "low": 7001,

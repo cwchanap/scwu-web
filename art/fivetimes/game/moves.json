@@ -1,56 +1,242 @@
 {
   "bodies": {
     "stand": [[-1, -92, 37, 102, 3, 120]],
-    "leap": [[-1, -92, 37, 102, 2, 120]]
+    "leap": [[-1, -92, 37, 102, 2, 120]],
+    "brace": [[-1, -92, 37, 102, 1, 120]],
+    "axe": [[3, -86, 27, 96, 3, 120]]
   },
   "moves": {
+    "211": {
+      "name": "Five grenades: draw, cock and release each bomb",
+      "frames": [
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["axe"] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 5, "body": ["axe"] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 5, "body": ["axe"] },
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 18, "body": ["axe"] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 6, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box", "y": 30000, "w": 1, "h": 1, "kind": 1 },
+        { "t": 10, "op": "sound", "index": 57 },
+        {
+          "t": 15,
+          "op": "spawn",
+          "flags": 4,
+          "action": 212,
+          "x": 57,
+          "y": -119
+        },
+        { "t": 15, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 23, "op": "sound", "index": 57 },
+        {
+          "t": 27,
+          "op": "spawn",
+          "flags": 4,
+          "action": 212,
+          "x": 57,
+          "y": -119
+        },
+        { "t": 35, "op": "sound", "index": 57 },
+        {
+          "t": 39,
+          "op": "spawn",
+          "flags": 4,
+          "action": 212,
+          "x": 57,
+          "y": -119
+        },
+        { "t": 47, "op": "sound", "index": 57 },
+        {
+          "t": 51,
+          "op": "spawn",
+          "flags": 4,
+          "action": 212,
+          "x": 57,
+          "y": -119
+        },
+        { "t": 59, "op": "sound", "index": 57 },
+        {
+          "t": 63,
+          "op": "spawn",
+          "flags": 4,
+          "action": 212,
+          "x": 57,
+          "y": -119
+        }
+      ]
+    },
+    "226": {
+      "name": "FIRE: five travelling blades",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 20, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 18, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 0, "min": 40, "max": 50 },
+        { "t": 0, "op": "power", "selfPower": 8 },
+        { "t": 0, "op": "sound", "index": 4 },
+        { "t": 20, "op": "spawn", "flags": 5, "action": 315, "x": 0, "y": 0 },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 5,
+          "action": 227,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 20, "op": "window", "mode": 2, "min": 40, "max": 50 },
+        { "t": 20, "op": "sound", "index": 58 },
+        {
+          "t": 20,
+          "op": "screen",
+          "x": { "type": 4, "amplitude": 8, "frames": 5 },
+          "y": { "type": 4, "amplitude": 5, "frames": 5 }
+        },
+        { "t": 33, "op": "sound", "index": 58 },
+        {
+          "t": 33,
+          "op": "spawn",
+          "flags": 5,
+          "action": 227,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 46, "op": "sound", "index": 58 },
+        {
+          "t": 46,
+          "op": "spawn",
+          "flags": 5,
+          "action": 227,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 59, "op": "sound", "index": 58 },
+        {
+          "t": 59,
+          "op": "spawn",
+          "flags": 5,
+          "action": 227,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 72, "op": "sound", "index": 58 },
+        {
+          "t": 72,
+          "op": "spawn",
+          "flags": 5,
+          "action": 227,
+          "x": 59,
+          "y": -102
+        }
+      ]
+    },
     "221": {
       "name": "RED WAKE: he winds the axe back, dashes and swings; an afterimage stays where he began",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 10, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 8, "body": ["stand"] },
-        { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 6, "body": ["brace"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 8, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 1, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 17, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 8, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "window" },
         { "t": 0, "op": "handler", "slot": 2, "action": 18100 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18101 },
         { "t": 0, "op": "wake" },
         { "t": 0, "op": "power", "selfPower": 8 },
         { "t": 0, "op": "sound", "index": 2 },
-        { "t": 10, "op": "sound", "index": 57 },
-        { "t": 10, "op": "spawn", "flags": 5, "action": 315 },
-        { "t": 10, "op": "motion", "vx": 1500 },
-        { "t": 18, "op": "motion" },
-        { "t": 18, "op": "responses", "ids": [15, 15, 16, 25, 26, 27] },
+        { "t": 6, "op": "sound", "index": 57 },
+        { "t": 6, "op": "spawn", "flags": 5, "action": 315 },
+        { "t": 6, "op": "motion", "vx": 1500 },
+        { "t": 14, "op": "motion" },
+        { "t": 14, "op": "responses", "ids": [15, 15, 16, 25, 26, 27] },
         {
-          "t": 18,
+          "t": 14,
           "op": "box",
           "x": 115,
           "y": -76,
           "w": 55,
           "h": 49,
-          "kind": 7,
-          "damage": 24
+          "kind": 5,
+          "damage": 50
         },
-        { "t": 26, "op": "box" }
+        { "t": 22, "op": "box" }
       ]
     },
     "18100": {
       "name": "RED WAKE on a hit: the swing runs out, and a super may cancel it",
       "frames": [
         { "image": 128, "dx": 60, "dy": 2, "ticks": 12, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 19, "body": ["stand"] }
       ],
       "events": [{ "t": 0, "op": "window", "mode": 2, "min": 40, "max": 50 }]
     },
-    "233": {
-      "name": "COMET RISE: 3-TIMES's rising crescent from where he stands; an afterimage stays where he cast it",
+    "18101": {
+      "name": "RED WAKE on guard: the axe recoils before he can dash again",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["stand"] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 34, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 28, "body": ["stand"] }
+      ],
+      "events": [{ "t": 0, "op": "window" }]
+    },
+    "233": {
+      "name": "COMET RISE: five ascending cuts, the fifth launches",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["brace"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 4, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 42, "body": ["axe"] }
       ],
       "events": [
         { "t": 0, "op": "window", "min": 40, "max": 50 },
@@ -73,19 +259,84 @@
           "x": 59,
           "y": -102
         },
-        { "t": 8, "op": "window", "mode": 2, "min": 40, "max": 50 }
+        { "t": 8, "op": "window", "mode": 2, "min": 40, "max": 50 },
+        { "t": 21, "op": "sound", "index": 58 },
+        {
+          "t": 21,
+          "op": "spawn",
+          "flags": 5,
+          "action": 230,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 34, "op": "sound", "index": 58 },
+        {
+          "t": 34,
+          "op": "spawn",
+          "flags": 5,
+          "action": 230,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 47, "op": "sound", "index": 58 },
+        {
+          "t": 47,
+          "op": "spawn",
+          "flags": 5,
+          "action": 230,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 60, "op": "sound", "index": 58 },
+        {
+          "t": 60,
+          "op": "spawn",
+          "flags": 5,
+          "action": 18012,
+          "x": 59,
+          "y": -102
+        }
+      ]
+    },
+    "235": {
+      "name": "NO SUPER: hold the last pose so a failed cancel cannot skip COMET RISE's recovery",
+      "frames": [
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 26, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 307,
+          "x": 61,
+          "y": -148
+        },
+        { "t": 0, "op": "sound", "index": 33 },
+        { "t": 0, "op": "motion" },
+        { "t": 30, "op": "power", "selfPower": 10 }
       ]
     },
     "18012": {
-      "name": "COMET RISE's crescent once it meets someone: it steps back to where it struck (the hit handler answers one flight step late) and hangs there, strikes again as its second display begins (the box's kind bit 1) for the launch, and flies on",
+      "name": "COMET RISE: launching crescent",
       "freeze": "hold",
       "frames": [
-        { "image": 152, "dx": -37, "dy": 114, "ticks": 12, "body": [] },
         { "image": 152, "dx": -37, "dy": 114, "ticks": 27, "body": [] }
       ],
       "events": [
-        { "t": 0, "op": "motion", "vx": -900, "vy": 1000 },
-        { "t": 0, "op": "trail" },
+        { "t": 0, "op": "motion", "vx": 1520, "vy": -850 },
+        { "t": 0, "op": "color", "mode": 2, "r": -6, "g": -6, "b": -4 },
         { "t": 0, "op": "responses", "ids": [58, 58, 58, 25, 26, 27] },
         {
           "t": 0,
@@ -94,43 +345,19 @@
           "y": 4,
           "w": 102,
           "h": 55,
-          "kind": 6,
-          "damage": 18
+          "kind": 4,
+          "damage": 20
         },
-        { "t": 1, "op": "motion" },
-        { "t": 12, "op": "color", "mode": 2 },
-        {
-          "t": 12,
-          "op": "trail",
-          "count": 3,
-          "interval": 2,
-          "mode": 2,
-          "tint": 2,
-          "r": -25,
-          "g": -25,
-          "b": -5
-        },
-        { "t": 13, "op": "motion", "vx": 900, "vy": -1000 },
-        { "t": 30, "op": "box" },
-        {
-          "t": 30,
-          "op": "motion",
-          "ax": -24,
-          "vx": 1100,
-          "vy": -1000,
-          "ay": 40,
-          "flags": 6
-        },
-        { "t": 30, "op": "color", "mode": 2, "r": -10, "g": -10, "b": -10 },
-        { "t": 34, "op": "color", "mode": 2, "r": -20, "g": -20, "b": -20 },
-        { "t": 37, "op": "color", "mode": 2, "r": -25, "g": -25, "b": -25 }
+        { "t": 18, "op": "box" },
+        { "t": 18, "op": "color", "mode": 2, "fade": 12 },
+        { "t": 23, "op": "color", "mode": 2, "fade": 23 }
       ]
     },
     "18001": {
       "name": "CATCH UP: he winds up, points and calls the wake; he holds the point until the last has arrived",
       "loop": 2,
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 12, "body": ["stand"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": [] },
         { "draw": "call", "ticks": 2, "body": ["stand"] },
         { "draw": "call", "ticks": 2, "body": ["stand"] }
       ],
@@ -147,14 +374,14 @@
         { "t": 0, "op": "power", "selfPower": 8 },
         { "t": 0, "op": "sound", "index": 8, "gain": 0.48, "voice": true },
         {
-          "t": 12,
+          "t": 8,
           "op": "rally",
-          "damage": 18,
+          "damage": 50,
           "ids": [15, 15, 16, 25, 26, 27],
           "last": [17, 17, 18, 25, 26, 27]
         },
         {
-          "t": 14,
+          "t": 10,
           "op": "test",
           "selector": 105,
           "compare": 3,
@@ -205,9 +432,9 @@
     "18020": {
       "name": "ONE: a hop-in chop; an afterimage stays where he hopped from",
       "frames": [
-        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
-        { "image": 119, "dx": 0, "dy": -30, "ticks": 5, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": -13, "ticks": 5, "body": ["stand"] },
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": [] },
+        { "image": 119, "dx": 0, "dy": -30, "ticks": 5, "body": [] },
+        { "image": 127, "dx": 51, "dy": -13, "ticks": 5, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 16, "body": ["stand"] }
       ],
@@ -229,7 +456,7 @@
           "w": 60,
           "h": 70,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 20, "op": "box" }
       ]
@@ -260,7 +487,7 @@
     "18030": {
       "name": "TWO: a spin cut; an afterimage stays where he began it",
       "frames": [
-        { "draw": "two-windup", "ticks": 10, "body": ["stand"] },
+        { "draw": "two-windup", "ticks": 10, "body": [] },
         { "draw": "two-cut", "ticks": 14, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
       ],
@@ -283,7 +510,7 @@
           "w": 80,
           "h": 70,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 16, "op": "box" }
       ]
@@ -314,7 +541,7 @@
     "18040": {
       "name": "THREE: a low axe sweep; an afterimage stays where he began it",
       "frames": [
-        { "image": 118, "dx": 0, "dy": 12, "ticks": 10, "body": ["stand"] },
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 10, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 14, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
       ],
@@ -338,7 +565,7 @@
           "w": 85,
           "h": 40,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 18, "op": "box" }
       ]
@@ -371,8 +598,8 @@
       "end": "hold",
       "frames": [
         { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
-        { "image": 119, "dx": 0, "dy": 0, "ticks": 6, "body": ["leap"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": ["leap"] },
+        { "image": 119, "dx": 0, "dy": 0, "ticks": 6, "body": [] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["leap"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 6, "body": ["leap"] },
         { "image": 119, "dx": 0, "dy": 0, "ticks": 0, "body": ["leap"] }
@@ -404,7 +631,7 @@
           "w": 110,
           "h": 90,
           "kind": 7,
-          "damage": 12
+          "damage": 22
         },
         { "t": 20, "op": "box" }
       ]
@@ -467,7 +694,7 @@
         {
           "t": 2,
           "op": "rally",
-          "damage": 14,
+          "damage": 24,
           "ids": [15, 15, 16, 25, 26, 27],
           "last": [17, 17, 18, 25, 26, 27]
         },
@@ -492,10 +719,10 @@
     "18070": {
       "name": "FIVE TIMES FASTER: he shouts it, and for five seconds every move he starts leaves an afterimage and he walks and runs faster",
       "frames": [
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["stand"] },
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": ["stand"] },
-        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": ["stand"] },
-        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": ["stand"] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": [] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": [] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": [] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": [] },
         { "image": 133, "dx": 13, "dy": 7, "ticks": 18, "body": ["stand"] }
       ],
       "events": [
@@ -531,12 +758,12 @@
       ]
     },
     "18080": {
-      "name": "PIN 5: a grenade in front of him, and one where each afterimage stood, which is spent",
+      "name": "PIN 5: five grenades, using waiting copies first",
       "frames": [
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["stand"] },
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": ["stand"] },
-        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": ["stand"] },
-        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": ["stand"] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": [] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": [] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": [] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": [] },
         { "image": 133, "dx": 13, "dy": 7, "ticks": 30, "body": ["stand"] }
       ],
       "events": [
@@ -568,7 +795,13 @@
         { "t": 12, "op": "sound", "index": 4, "gain": 0.54, "voice": true },
         { "t": 19, "op": "sound", "index": 57 },
         { "t": 26, "op": "variable", "index": 13 },
-        { "t": 26, "op": "spend", "action": 18081, "z": 90 },
+        {
+          "t": 26,
+          "op": "spend",
+          "action": 18081,
+          "z": 90,
+          "fill": [245, -45, 390, -190]
+        },
         {
           "t": 26,
           "op": "spawn",
@@ -599,20 +832,36 @@
         { "t": 22, "op": "sound", "index": 53 },
         {
           "t": 22,
+          "op": "spawn",
+          "flags": 5,
+          "action": 324,
+          "x": -48,
+          "y": -64
+        },
+        {
+          "t": 22,
+          "op": "spawn",
+          "flags": 5,
+          "action": 324,
+          "x": 48,
+          "y": -64
+        },
+        {
+          "t": 22,
           "op": "screen",
           "x": { "type": 4, "amplitude": 4, "frames": 15 },
           "y": { "type": 4, "amplitude": 8, "frames": 15 }
         },
-        { "t": 22, "op": "responses", "ids": [76, 76, 76, 34, 35, 36] },
+        { "t": 22, "op": "responses", "ids": [43, 43, 43, 34, 35, 36] },
         {
           "t": 22,
           "op": "box",
           "x": 0,
-          "y": -50,
-          "w": 40,
-          "h": 40,
+          "y": -76,
+          "w": 95,
+          "h": 76,
           "kind": 4,
-          "damage": 30
+          "damage": 44
         },
         { "t": 28, "op": "box" }
       ]
@@ -620,9 +869,9 @@
     "18090": {
       "name": "FIVE-POINT COMET: a dash that grabs",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 55, "body": ["stand"] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
-        { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": ["stand"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 55, "body": [] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": [] },
+        { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": [] },
         { "image": 116, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
         { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": ["stand"] },
@@ -669,9 +918,12 @@
       "frames": [
         { "image": 126, "dx": -14, "dy": 9, "ticks": 52, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": [] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 10, "body": [] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 2, "body": [] },
+        { "draw": "two-windup", "ticks": 6, "body": [] },
+        { "draw": "two-cut", "ticks": 2, "body": [] },
         { "draw": "comet-finish", "ticks": 30, "body": ["stand"] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 7, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 5, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "apply", "response": 30, "x": 95, "y": -30 },
@@ -840,7 +1092,8 @@
           "x": 95,
           "y": -30
         },
-        { "t": 70, "op": "power", "otherLife": -55, "otherPower": 10 }
+        { "t": 70, "op": "power", "otherLife": -55, "otherPower": 10 },
+        { "t": 71, "op": "spawn", "flags": 5, "action": 18112, "x": 0, "y": 0 }
       ]
     },
     "18093": {
@@ -903,18 +1156,8 @@
     "18096": {
       "name": "FIVE-POINT COMET's afterimage 3 of four",
       "frames": [
-        {
-          "draw": "two-windup",
-          "ticks": 32,
-          "body": [],
-          "flip": true
-        },
-        {
-          "draw": "two-cut",
-          "ticks": 8,
-          "body": [],
-          "flip": true
-        }
+        { "draw": "two-windup", "ticks": 32, "body": [], "flip": true },
+        { "draw": "two-cut", "ticks": 8, "body": [], "flip": true }
       ],
       "events": [
         { "t": 0, "op": "color", "mode": 1, "r": 8, "g": -16, "b": -12 },
@@ -935,18 +1178,8 @@
     "18097": {
       "name": "FIVE-POINT COMET's afterimage 4 of four",
       "frames": [
-        {
-          "draw": "two-windup",
-          "ticks": 40,
-          "body": [],
-          "flip": true
-        },
-        {
-          "draw": "two-cut",
-          "ticks": 8,
-          "body": [],
-          "flip": true
-        }
+        { "draw": "two-windup", "ticks": 40, "body": [], "flip": true },
+        { "draw": "two-cut", "ticks": 8, "body": [], "flip": true }
       ],
       "events": [
         { "t": 0, "op": "color", "mode": 1, "r": 8, "g": -16, "b": -12 },
@@ -962,6 +1195,333 @@
           "b": -12
         },
         { "t": 40, "op": "motion", "vx": -2250, "vy": -1000 }
+      ]
+    },
+    "208": {
+      "name": "Dashing axe: five swings from one G",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 4, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 18, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 4, "op": "motion", "vx": 500, "ax": 50 },
+        { "t": 4, "op": "spawn", "flags": 5, "action": 312, "x": 0, "y": 0 },
+        { "t": 6, "op": "sound", "index": 50 },
+        { "t": 7, "op": "motion", "vx": 120 },
+        { "t": 7, "op": "responses", "ids": [39, 39, 40, 34, 35, 40] },
+        {
+          "t": 7,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 15
+        },
+        { "t": 9, "op": "box" },
+        { "t": 17, "op": "sound", "index": 50 },
+        {
+          "t": 18,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 15
+        },
+        { "t": 20, "op": "box" },
+        { "t": 28, "op": "sound", "index": 50 },
+        {
+          "t": 29,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 15
+        },
+        { "t": 31, "op": "box" },
+        { "t": 39, "op": "sound", "index": 50 },
+        {
+          "t": 40,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 15
+        },
+        { "t": 42, "op": "box" },
+        { "t": 50, "op": "sound", "index": 50 },
+        { "t": 51, "op": "motion" },
+        { "t": 51, "op": "responses", "ids": [8, 8, 9, 22, 23, 9] },
+        {
+          "t": 51,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 15
+        },
+        { "t": 56, "op": "box" },
+        { "t": 56, "op": "variable", "index": 2 }
+      ]
+    },
+    "18110": {
+      "name": "SKY CLEAVER (Hit Up): raise the axe, then leap after a confirmed hit",
+      "frames": [
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 9, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 6, "body": ["axe"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 5, "op": "motion", "vx": 400 },
+        { "t": 5, "op": "sound", "index": 50 },
+        { "t": 8, "op": "motion" },
+        { "t": 8, "op": "sound", "index": 58 },
+        { "t": 8, "op": "spawn", "flags": 5, "action": 313, "x": 0, "y": 0 },
+        { "t": 8, "op": "handler", "slot": 2, "action": 18111 },
+        { "t": 8, "op": "responses", "ids": [19, 19, 17, 25, 26, 17] },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 85,
+          "y": -130,
+          "w": 73,
+          "h": 119,
+          "kind": 1,
+          "damage": 35
+        },
+        { "t": 18, "op": "box" },
+        { "t": 18, "op": "variable", "index": 2 }
+      ]
+    },
+    "18111": {
+      "name": "SKY CLEAVER on hit: jump to chase",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 3, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 3, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["axe"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 9, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 6, "body": ["axe"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2 },
+        { "t": 1, "op": "spawn", "flags": 5, "action": 18113 },
+        { "t": 5, "op": "command", "action": 6, "window": 20, "steps": [8203] }
+      ]
+    },
+    "18113": {
+      "name": "SKY CLEAVER: the rising arc stays at the launch point during a chase",
+      "freeze": "hold",
+      "placed": true,
+      "frames": [
+        { "image": 152, "dx": 75, "dy": 210, "ticks": 17, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "color", "mode": 2, "fade": 24 }]
+    },
+    "18112": {
+      "name": "FIVE-POINT COMET: the finishing blast around the commander",
+      "own": true,
+      "freeze": "hold",
+      "placed": true,
+      "frames": [
+        { "draw": "comet-star", "ticks": 48, "body": [], "at": [0, -120] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [76, 76, 76, 34, 35, 36] },
+        {
+          "t": 0,
+          "op": "box",
+          "y": -85,
+          "w": 320,
+          "h": 145,
+          "kind": 4,
+          "damage": 240
+        },
+        { "t": 6, "op": "box" },
+        { "t": 0, "op": "sound", "index": 53 },
+        { "t": 0, "op": "color", "mode": 2, "g": 12, "b": -9 },
+        { "t": 18, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 6 },
+        { "t": 24, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 12 },
+        { "t": 30, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 18 },
+        { "t": 36, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 24 },
+        { "t": 42, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 28 }
+      ]
+    },
+    "18120": {
+      "name": "FIVEFOLD REBIRTH",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 5, "body": [] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 5, "body": [] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": [] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 5, "body": [] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 60, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 235
+        },
+        { "t": 0, "op": "stock", "target": 235, "add": -1 },
+        { "t": 0, "op": "absorb", "ticks": 15 },
+        { "t": 0, "op": "sound", "index": 51 },
+        { "t": 15, "op": "pulse", "life": 6 },
+        { "t": 15, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 15, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 19, "op": "color" },
+        { "t": 31, "op": "pulse", "life": 6 },
+        { "t": 31, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 31, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 35, "op": "color" },
+        { "t": 47, "op": "pulse", "life": 6 },
+        { "t": 47, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 47, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 51, "op": "color" },
+        { "t": 63, "op": "pulse", "life": 6 },
+        { "t": 63, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 63, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 67, "op": "color" },
+        { "t": 79, "op": "pulse", "life": 6 },
+        { "t": 79, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 79, "op": "sound", "index": 57, "gain": 0.65 },
+        { "t": 79, "op": "spawn", "flags": 5, "action": 18121, "y": -90 }
+      ]
+    },
+    "18121": {
+      "name": "FIVEFOLD REBIRTH burst",
+      "own": true,
+      "frames": [{ "draw": "comet-star", "ticks": 16, "body": [] }],
+      "events": [
+        {
+          "t": 0,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 0
+        },
+        {
+          "t": 6,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 8
+        },
+        {
+          "t": 10,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 16
+        },
+        {
+          "t": 14,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 25
+        }
+      ]
+    },
+    "53": {
+      "name": "Commander entrance behind the VS panels",
+      "frames": [{ "image": 113, "dx": 0, "dy": 12, "ticks": 43, "body": [] }],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 64,
+          "compare": 1,
+          "value": 0,
+          "action": 65
+        },
+        { "t": 0, "op": "color", "mode": 4, "fade": 32 },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "life", "target": 18130, "below": false }
+      ]
+    },
+    "18130": {
+      "name": "Five-star descent, landing and axe salute",
+      "frames": [
+        { "image": 162, "dx": -6, "dy": 6, "ticks": 6, "body": [] },
+        { "image": 161, "dx": -7, "dy": 5, "ticks": 5, "body": [] },
+        { "image": 160, "dx": -8, "dy": 6, "ticks": 5, "body": [] },
+        { "image": 159, "dx": -8, "dy": 4, "ticks": 4, "body": [] },
+        { "image": 158, "dx": -7, "dy": 3, "ticks": 4, "body": [] },
+        { "image": 157, "dx": -6, "dy": 1, "ticks": 4, "body": [] },
+        { "image": 156, "dx": -4, "dy": 2, "ticks": 4, "body": [] },
+        { "image": 155, "dx": 0, "dy": 0, "ticks": 4, "body": [] },
+        { "draw": "comet-finish", "ticks": 17, "body": [] },
+        { "draw": "two-cut", "ticks": 7, "body": [] },
+        { "image": 122, "dx": 0, "dy": 7, "ticks": 10, "body": [] },
+        { "image": 118, "dx": 0, "dy": 7, "ticks": 8, "body": [] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 9, "body": [] },
+        { "draw": "comet-finish", "ticks": 45, "body": [] },
+        { "draw": "two-windup", "ticks": 16, "body": [] },
+        { "draw": "two-cut", "ticks": 6, "body": [] },
+        { "draw": "comet-finish", "ticks": 39, "body": [] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 7, "body": [] },
+        { "image": 115, "dx": -1, "dy": 12, "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "color", "mode": 2, "r": 8, "g": -12, "b": 3 },
+        { "t": 30, "op": "color", "mode": 0 },
+        {
+          "t": 60,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 5, "frames": 9 }
+        },
+        { "t": 87, "op": "sound", "index": 30, "gain": 0.54, "voice": true }
       ]
     }
   }

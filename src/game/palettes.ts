@@ -1,3 +1,27 @@
+// SHUWA's guard and recoil drawings share a brown between the lantern and
+// the suit seams. Only pixels touching the suit take its outline colour.
+export function shuwaSuitSeams(data: Uint8ClampedArray, width: number) {
+  const height = data.length / (4 * width);
+  const rgb = (i: number) => (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+  const touchesSuit = (x: number, y: number) => {
+    for (let row = Math.max(0, y - 1); row <= y + 1 && row < height; row++)
+      for (let col = Math.max(0, x - 1); col <= x + 1 && col < width; col++) {
+        const i = (row * width + col) * 4;
+        if (data[i + 3] && [0xf89820, 0xd85808, 0x782808].includes(rgb(i)))
+          return true;
+      }
+    return false;
+  };
+  // Find every seam before recolouring so the outline can't spread.
+  const seams: number[] = [];
+  for (let i = 0; i < data.length; i += 4) {
+    if (rgb(i) !== 0x906018) continue;
+    const pixel = i / 4;
+    if (touchesSuit(pixel % width, Math.floor(pixel / width))) seams.push(i);
+  }
+  for (const i of seams) data.set([0x78, 0x28, 0x08], i);
+}
+
 // Procedural colour schemes for the generated B.R. gauntlets. Their many
 // permanent seats need more variation than the source data's eight palettes;
 // the battle seed shuffles their starting schemes across the seats, and each

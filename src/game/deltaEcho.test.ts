@@ -18,7 +18,7 @@ const SPEC = echoOf('delta')!;
 const MEMORY = memoryOf('delta')!;
 const LANES = [17050, 17051, 17052];
 const FULL_RECALL = 3;
-const LIFE = 500;
+const LIFE = 550;
 // The 0.4 s of its own pose it takes, in which he is not free.
 const POSE = 4;
 const WINDOW = 100;
@@ -952,9 +952,9 @@ describe.each([0, 1] as const)(
           d.step({}, d.toward);
           if (hp !== d.other.hp) echoed.push(hp - d.other.hp);
         }
-        // The unguarded blow is 16 and 11, the chip the same share of each.
+        // LUNGE deals 26 and its ECHO deals 18. A guard takes 40% of each.
         expect(echoed).toEqual([Math.round(real[0] * 0.7)]);
-        expect(echoed[0]).toBeLessThan(11);
+        expect(echoed[0]).toBe(7);
       });
 
       it('hurts through his stop: he is free within its own pose, and no blow of it holds, cancels or marks him', () => {
@@ -1137,7 +1137,7 @@ describe.each([0, 1] as const)(
           seen.add(playing(d.other));
         }
         expect(d.other.hp).toBeLessThan(LIFE);
-        expect(d.other.hp).toBe(LIFE - 11);
+        expect(d.other.hp).toBe(LIFE - 18);
         expect(seen.has(17060)).toBe(false);
         expect(d.other.memory!.met).toBe(1);
         expect(d.other.memory!.slots).toEqual([
@@ -1225,9 +1225,9 @@ describe.each([0, 1] as const)(
     describe('in BLASTER, and with the shards', () => {
       it('works in BLASTER as above 30%: repeated, at 70%, for one stock', () => {
         const d = duel(side, 120);
-        // RYUKO's blow takes him to 150: the crack, then BLASTER, and RYUKO
+        // RYUKO's blow takes him to 165: the crack, then BLASTER, and RYUKO
         // is on his feet again.
-        d.f.hp = 160;
+        d.f.hp = 175;
         hitBy(d, TAP);
         for (let t = 0; t < 400 && !d.f.phase?.on; t++) d.step();
         expect(d.f.phase?.on).toBe(true);
@@ -1340,7 +1340,7 @@ describe.each([0, 1] as const)(
           d.f.facing = rec.facing;
           d.other.x = rec.x + 120 * rec.facing;
           d.other.hp = LIFE;
-          d.f.hp = 160;
+          d.f.hp = 175;
           d.run(40);
           if (echo) press(d);
           else d.step();
