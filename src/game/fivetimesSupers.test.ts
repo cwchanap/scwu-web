@@ -493,7 +493,7 @@ describe('5-TIMES: bomb commands', () => {
 
 describe('5-TIMES: FIVEFOLD REBIRTH', () => {
   it.each([-1, 1])(
-    'recognizes the double motion and keeps CATCH UP and the dash, facing %i',
+    'recognizes the double motion and keeps RED WAKE, CATCH UP and the dash, facing %i',
     (dir) => {
       const back = dir === 1 ? { left: true } : { right: true };
       const forward = dir === 1 ? { right: true } : { left: true };
@@ -501,6 +501,7 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
       const finish = [{ crouch: true }, {}, forward, {}];
       for (const [keys, action] of [
         [[...single, ...finish, { punch: true }], 18120],
+        [[...finish, { punch: true }], 221],
         [[...single, { punch: true }], 18001],
         [[forward, {}, forward], 11],
       ] as const) {
@@ -527,7 +528,12 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
         expect(one.hp).toBe(150 + pulses * (6 + copies));
         if (t >= 25 && (t - 25) % 16 === 0)
           expect(one.color.g).toBeGreaterThan(0);
-        if (t === 0) expect(objects(match, 306)).not.toHaveLength(0);
+        if (t === 0) {
+          expect(objects(match, 306)).not.toHaveLength(0);
+          expect(one.variables[13]).toBe(100);
+        }
+        if (t === 28) expect(one.variables[13]).toBe(100);
+        if (t === 29) expect(one.variables[13]).toBe(0);
         if (t === 7 && copies) {
           expect(one.wake.waiting).toHaveLength(0);
           const [image] = wakeImages(one);
@@ -636,7 +642,7 @@ describe('5-TIMES: PIN 5', () => {
       run(match, 5);
       one.stock = 4;
       press(match, KEYS.pin);
-      expect(two.hp).toBeLessThan(two.maxHp);
+      expect(two.maxHp - two.hp).toBe(800);
       const hp = two.hp;
       press(match, KEYS.pin, { guard: true });
       run(match, 30, {}, { guard: true });
@@ -708,7 +714,7 @@ describe('5-TIMES: PIN 5', () => {
     [3, 510],
     [4, 510],
   ])(
-    'bursts one where each of %i stood, far from him: low life reduces the last',
+    'bursts one where each of %i stood, far from him, up to a three-blast KO',
     (out, loss) => expect(pin(out, 850)).toBe(loss),
   );
 
