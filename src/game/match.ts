@@ -5779,11 +5779,12 @@ export class Match {
         this.queueKey(target, counter);
         continue;
       }
-      if ('clip' in source && source.met) source.met.push(target);
-      else if ('clip' in source && ofGrab(source, f) && target !== f.grabbed) {
+      const met = 'clip' in source ? source.met : undefined;
+      met?.push(target);
+      if ('clip' in source && ofGrab(source, f) && target !== f.grabbed) {
         splashes.add(contact);
         (source.splashed ??= []).push(target);
-      } else source.connected = true;
+      } else if (!met) source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
