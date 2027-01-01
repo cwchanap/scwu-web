@@ -5429,19 +5429,19 @@ describe("5-TIMES's authored export", () => {
       [3, 'SB', 238],
       [16, '---cpu---', 18090],
       [4, 'COMET RISE', 233],
-      [6, 'SKY CLEAVER', 18110],
-      [7, 'FIVEFOLD REBIRTH', 18120],
+      [6, 'FIVEFOLD REBIRTH', 18120],
+      [7, 'RED WAKE', 221],
       [10, 'CATCH UP', 18001],
       [19, 'Dash F', 11],
       [8, 'PIN 5', 18080],
       [9, 'ONE to FIVE!', 18020],
-      [13, 'RED WAKE', 221],
+      [13, 'SKY CLEAVER', 18110],
     ] as const)
       expect(mine[entry - 1]).toMatchObject({ name, near });
     expect(mine[3].steps).toEqual(entries(donor)[3].steps);
-    expect(mine[12].steps).toEqual(entries(donor)[5].steps);
-    // RED WAKE's donor CPU row follows it to entry 13 in its original slot.
-    expect(data.cpu[18].steps[0].command).toBe(13);
+    expect(mine[6].steps).toEqual(entries(donor)[5].steps);
+    // RED WAKE's donor CPU row follows it to entry 7 in its original slot.
+    expect(data.cpu[18].steps[0].command).toBe(7);
 
     const events = (key: string, op: string) =>
       data.scripts[key].events.filter((e) => e.op === op);
