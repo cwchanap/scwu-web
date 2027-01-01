@@ -5679,7 +5679,7 @@ export const GUIDES_DATA = {
             name: 'FULL RECALL',
             damage: '150 → 400 (+50)',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL and other supers are disabled. Each melee counter deals 45 and adds 50 to PAYBACK. The finisher starts at 150 and caps at 400. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
+            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL, FLASHBACK and other supers are disabled. Each melee counter deals 45 and adds 50 to PAYBACK. The finisher starts at 150 and caps at 400. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
             cost: 3,
           },
           {
@@ -5725,7 +5725,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'The burn',
-            input: 'every super',
+            input: 'FLASHBACK and every super',
             desc: 'Every super burns all his shards: they show cracked for 1 second, and then the memory is empty and catches nothing. FLASHBACK and FULL RECALL burn as they end.',
             cost: 0,
           },

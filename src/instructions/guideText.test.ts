@@ -123,6 +123,11 @@ describe.each(LANGUAGES.flatMap(({ id }) => (id === 'en' ? [] : [id])))(
       expect(problems).toEqual([]);
     });
 
+    it('explains ADVENT’s wing and dive damage in attack order', () => {
+      const advent = text.fighters.saiba.sections.Specials.ADVENT;
+      expect(advent.desc.match(/\d+/g)).toEqual(['12', '26']);
+    });
+
     it('keeps each English string’s inline tags, and leaves none empty', () => {
       const problems: string[] = [];
       const check = (where: string, english: string, translated?: string) => {
