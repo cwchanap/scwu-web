@@ -1049,9 +1049,11 @@ export class Match {
     const key = KEYS[f.who].find(
       ([control]) => input[control] && !this.previous[i][control],
     );
-    // An explicit command supplies its whole motion, just like a shortcut.
-    // A prior walk must not turn an injected ↓→H into DELTA's →↓→H.
-    if (key || clear || (f.who === 'delta' && input.command)) history.fill(0);
+    // Only DELTA's REAP and CRASH INTRUDE share a motion with the end
+    // of a counter. Ignore a prior walk when injecting either command.
+    const counterSuffix =
+      f.who === 'delta' && (input.command === 11 || input.command === 15);
+    if (key || clear || counterSuffix) history.fill(0);
     if (key) [this.keyed[i], this.spent[i]] = [true, -1];
     // The word mirrors by +0xdf51 (0x414368), which the step's retarget turns
     // along with this tick's word (0x40e6df): it reads the nearest now.

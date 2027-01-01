@@ -76,9 +76,10 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
         while (match.roundTicks < tick) match.step({});
       };
       const start = vs ? 156 : 51;
+      stepTo(start - 1);
+      const mark = f.x + 150 * f.facing;
       stepTo(start);
       expect(playing(f)).toBe(17080);
-      const mark = f.x + 150 * f.facing;
       const projection = () =>
         match.effects.find((e) => e.owner === side && e.clip === 17081);
       stepTo(start + 61);
