@@ -61,7 +61,7 @@ describe('DELTA’s EN', () => {
 
 describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
   it.each([false, true])(
-    'the entrance double leads, meets him and fades before play (VS %s)',
+    'the lance dives onto the starting mark and the armour lifts off before play (VS %s)',
     (vs) => {
       const match = new Match(
         'cpu',
@@ -76,24 +76,39 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
         while (match.roundTicks < tick) match.step({});
       };
       const start = vs ? 156 : 51;
+      stepTo(start - 1);
+      const mark = f.x + 150 * f.facing;
       stepTo(start);
       expect(playing(f)).toBe(17080);
-      const mark = f.x + 150 * f.facing;
-      stepTo(start + 64);
       const projection = () =>
         match.effects.find((e) => e.owner === side && e.clip === 17081);
-      expect(projection()?.x).toBeCloseTo(mark, 0);
-      expect(Math.abs(f.x - mark)).toBeGreaterThan(100);
-      stepTo(start + 131);
+      stepTo(start + 61);
+      const high = projection()!;
+      expect(high.y).toBeLessThan(-400);
+      expect((mark - high.x) * f.facing).toBeGreaterThan(90);
+      const speed = high.vy;
+      stepTo(start + 76);
+      expect(projection()!.vy).toBeGreaterThan(speed);
+      stepTo(start + 82);
+      expect(projection()!.x).toBeCloseTo(mark, 0);
+      expect(projection()!.y).toBeCloseTo(0, 0);
+      expect(projection()!.vy).toBe(0);
+      expect(
+        match.effects.some((e) => e.owner === side && e.clip === 17056),
+      ).toBe(true);
+      stepTo(start + 147);
       expect(f.x).toBeCloseTo(mark, 0);
       expect(f.armour).toBe(0);
-      expect(
-        match.effects.some((e) => e.owner === side && e.clip === 17074),
-      ).toBe(true);
+      expect(projection()!.vy).toBeLessThan(0);
+      stepTo(start + 180);
+      expect((f.x - projection()!.x) * f.facing).toBeGreaterThan(60);
+      expect(projection()!.color.fade).toBeGreaterThan(12);
       stepTo(start + 199);
       expect(playing(f)).toBe('idle');
       expect(projection()).toBeUndefined();
-      expect(f.hp).toBe(500);
+      expect(f.armour).toBe(0);
+      expect(f.x).toBeCloseTo(mark, 0);
+      expect(f.hp).toBe(550);
       expect(match.fighters[1 - side].hp).toBe(510);
     },
   );
@@ -116,7 +131,7 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     ['its dive', 17032, [17055, 17056]],
     ['its drop back in', 17033, [17055]],
     ['RIPOSTE', 17060, [17075]],
-    ['VOLTEKKA', 17110, [371, 17114]],
+    ['VOLTEKKA', 17110, [17111, 17112, 17113]],
     ['FLASHBACK', 17120, [371, 17070, 17075]],
     ['BLASTER VOLTEKKA', 17160, [374]],
     ['ECHO', 17170, [17171]],
@@ -150,7 +165,6 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
   });
 
   it.each([
-    ['VOLTEKKA', 17110],
     ['FLASHBACK', 17120],
     ['BLASTER VOLTEKKA', 17160],
   ] as const)(
@@ -172,18 +186,48 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     },
   );
 
-  it('drops the light of VOLTEKKA’s plates when a hit stops it', () => {
-    const { match, f, other } = duel(side);
+  it.each([
+    ['VOLTEKKA', 1, 17110],
+    ['SKY BREAK', 10, 17180],
+    ['ECHO', 5, 17170],
+  ] as const)(
+    '%s flashes and sounds once on spending a stock without stopping play',
+    (_, command, key) => {
+      const { match, f, other } = duel(side, 360);
+      const press = (command: number) =>
+        side ? match.step({}, { command }) : match.step({ command }, {});
+      if (key === 17170) {
+        press(8); // Record a standalone ROUND for ECHO.
+        for (let t = 0; t < 90; t++) match.step({}, {});
+      }
+      f.stock = 1;
+      press(command);
+      expect(playing(f)).toBe(key);
+      expect(f.stock).toBe(0);
+      const flashes = () =>
+        match.effects.filter((e) => e.owner === side && e.clip === 371);
+      expect(flashes()).toHaveLength(1);
+      expect(flashes()[0].z).toBeLessThan(f.z);
+      expect(
+        match.sounds.filter((s) => s.owner === side && s.index === 22),
+      ).toHaveLength(1);
+      expect(match.freeze).toBe(0);
+      expect(other.hitStop).toBe(0);
+      for (let t = 0; t < 70; t++) match.step({}, {});
+      expect(flashes()).toHaveLength(0);
+    },
+  );
+
+  it('shows the beam immediately alongside the flash without charging', () => {
+    const { match, f } = duel(side);
     f.stock = f.maxStock;
     enter(match, f, 17110);
-    const charging = () => match.effects.some((e) => e.clip === 17114);
-    for (let t = 0; t < 70; t++) match.step({});
-    expect(charging()).toBe(true);
-    enter(match, other, 178);
-    for (let t = 0; t < 40 && playing(f) === 17110; t++) match.step({});
-    expect(playing(f)).not.toBe(17110);
     match.step({});
-    expect(charging()).toBe(false);
+    expect(match.effects.some((e) => e.clip === 17111)).toBe(true);
+    expect(match.effects.some((e) => e.clip === 371)).toBe(true);
+    expect(match.effects.some((e) => e.clip === 17114)).toBe(false);
+    for (let t = 0; t < 50; t++) match.step({});
+    expect(match.effects.some((e) => e.clip === 17111)).toBe(false);
   });
 
   // The streak above the dive follows him, so one still playing as the strike

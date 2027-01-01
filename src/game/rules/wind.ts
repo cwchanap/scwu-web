@@ -6,6 +6,7 @@ import type { Who } from '../characters';
 import type { Effect, Fighter, Mode } from '../matchTypes';
 import { sourceKey } from '../matchActors';
 import { frozenReactions, guards } from '../matchReactions';
+import { ofGrab } from './grab';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind, WindSetting } from '../wind';
 
@@ -53,18 +54,18 @@ const SETTINGS: Record<WindSetting, Wind> = {
 
 // A round's wind, asked as it starts and again when the free-practice
 // option's wind changes (Match.usePractice). In free practice an option other
-// than Off wins. Else, in free practice, Vs. CPU and 2P versus, the first
-// seated fighter whose spec brings the wind (`game.wind`), the 1P first, makes
-// it blow from behind it, no gale; a summoned fighter holds no seat
-// (HPA-1051). Story and B.R. have none. The match owns and mutates its copy.
+// than Off wins. Otherwise the first active native wind fighter sets it,
+// with priority to 1P. A waiting B.R. reinforcement has no effect on the
+// earlier fights. Summons never set the wind.
 export function roundWind(
   match: { mode: Mode; versus: boolean; natives: readonly Fighter[] },
   setting: WindSetting,
 ): Wind {
-  if (match.mode === 'story') return { ...WIND_OFF };
   if (match.mode === 'practice' && !match.versus && setting !== 'off')
     return { ...SETTINGS[setting] };
-  const seat = match.natives.findIndex((f) => authoredOf(f.who)?.wind);
+  const seat = match.natives.findIndex(
+    (f) => f.present && !f.downed && authoredOf(f.who)?.wind,
+  );
   // A round starts with the 1P facing right and the 2P left. It is read off
   // the seat, since a changed option asks mid-round, when they may have turned
   // or changed sides.
@@ -72,10 +73,31 @@ export function roundWind(
   return { dir: seat === 0 ? 1 : -1, gale: false };
 }
 
+// Reassess only when a wind fighter enters or falls. In particular a late
+// mirror cannot turn the player's wind against her.
+export function updateStoryWind(
+  match: WindMatch & {
+    mode: Mode;
+    versus: boolean;
+    natives: readonly Fighter[];
+  },
+  fighter: Fighter,
+) {
+  if (match.mode !== 'story' || !authoredOf(fighter.who)?.wind) return;
+  if (
+    match.natives.some(
+      (f) => f !== fighter && f.present && !f.downed && authoredOf(f.who)?.wind,
+    )
+  )
+    return;
+  match.wind = roundWind(match, 'off');
+}
+
 // BE STILL reverses the direction captured on entry. Another cast may
-// still be holding the stage quiet when this one finishes.
+// still be holding the stage quiet when this one finishes. If the last
+// native wind fighter fell, a summon’s pending reversal has no wind to turn.
 export function turnWind(match: WindMatch, from = match.wind.dir): void {
-  if (!from) return;
+  if (!from || (!match.wind.dir && !match.wind.resume)) return;
   const dir = from === 1 ? -1 : 1;
   if (match.wind.resume) match.wind.resume = dir;
   else match.wind.dir = dir;
@@ -283,7 +305,7 @@ const boxed = (e: Effect) =>
 // victim: it is part of the throw's or super's choreography — the doll
 // chasing EN Chuck's victim, *viper fire striking VIPER FINAL's — placed to
 // meet a victim who cannot move, which the wind must not blow wide. The
-// object carries the move's command entry as Effect.entry, so an earlier
+// object carries the move's count as Effect.cast, so an earlier
 // move's shot still in flight keeps the wind.
 export function windShot(match: WindMatch, e: Effect): boolean {
   // A stalled shot comes first, before the moving test and the wind-off
@@ -310,7 +332,6 @@ export function windShot(match: WindMatch, e: Effect): boolean {
   }
   if (match.wind.dir === 0) return false;
   const owner = match.fighters?.[e.owner];
-  const grabMove = Boolean(owner?.grabbed) && e.entry === owner?.entry;
   if (
     e.owner < 0 ||
     e.stage ||
@@ -320,7 +341,7 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     e.dash ||
     !boxed(e) ||
     e.vx === 0 ||
-    grabMove
+    ofGrab(e, owner)
   )
     return false;
   // The gale doubles the downwind aid; into the wind a shot flies at ×0.5,

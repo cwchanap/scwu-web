@@ -374,7 +374,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   );
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
-  expect(hud.counter().text).toBe('ENEMIES LEFT: 47');
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 49');
   expect(hud.counter().depth).toBe(screenDepth(0x19));
   // Centred under the timer, below DELTA's five shards and their names
   // (down to about 144), which reach its columns.
@@ -390,7 +390,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   ).knockOut(first, false);
   chaos.step();
   update(chaos, chaos.enemiesRemaining);
-  expect(hud.counter().text).toBe('ENEMIES LEFT: 46');
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 48');
   for (const f of chaos.enemiesOfOne) f.downed = true;
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);

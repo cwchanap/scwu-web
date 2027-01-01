@@ -4546,7 +4546,7 @@ def main():
     source = RESEARCH / "extracted/01 RYUKO.PLAYER"
     if not source.exists():
         sys.exit("Missing handoff. Run bun run assets:pull (AGENTS.md, \"Assets in DVC\"), then bun run assets.")
-    # The game art's PNGs and WAVs are DVC payloads too: a clean clone holds only their pointers.
+    # DVC tracks game art and audio, including the stage themes. A clean clone holds their pointers.
     # A directory target left with only dotfiles (a Finder .DS_Store) after its files went counts as missing.
     def pulled(target):
         return target.is_file() or (target.is_dir() and any(not c.name.startswith(".") for c in target.iterdir()))

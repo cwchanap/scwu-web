@@ -174,6 +174,8 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     'shinz',
     'dora',
     'delta',
+    'fivetimes',
+    'saiba',
   ]);
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -182,7 +184,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     if (!confirm || !/\/(stage|fighter)-/.test(url)) return route.continue();
     if (!openingFinished) {
       pending.add(url);
-      sawStage ||= /\/stage-(?:deck|rift)\.bin(?:[?#]|$)/.test(url);
+      sawStage ||= /\/stage-thunderbell\.bin(?:[?#]|$)/.test(url);
     } else {
       const who = /\/fighter-([a-z0-9-]+)\.bin/.exec(url)?.[1];
       if (who && !held && !bossLane.has(who)) {
@@ -198,7 +200,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
-    // Seed 13 opens the pair lane on KIKI and CHUNG (HPA-1072).
+    // Seed 13 opens on Thunder Bell with KIKI and CHUNG (HPA-1072).
     await page.goto('/?seed=13');
     await enterChaos(page, () => {
       confirm = true;
@@ -209,9 +211,9 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     const opening = await waitForStatus(
       page,
       (s) =>
-        s.screen === 'battle' && s.seats.length === 49 && s.enemiesLeft === 47,
+        s.screen === 'battle' && s.seats.length === 51 && s.enemiesLeft === 49,
       30_000,
-      'CHAOS never showed the live battle with 47 enemies',
+      'CHAOS never showed the live battle with 49 enemies',
     );
     expect(opening.seats[0]).toMatchObject({
       key: 'ryuko',
@@ -374,7 +376,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
         (r.state === 'pending' || r.state === 'present'),
     ).length;
     expect(final.enemiesLeft).toBe(hostileAlive);
-    expect(final.enemiesLeft).toBeLessThan(47);
+    expect(final.enemiesLeft).toBeLessThan(49);
     expect(hasDefeat(final)).toBe(true);
     expect(final.seats.map((s) => s.key)).toEqual(lineup);
     expect(final.seats[1].key).toBe('kiki');

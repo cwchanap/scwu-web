@@ -563,10 +563,12 @@ MOVE_EVENTS = {
     # the spec's `wake.gap` after the last so left); `rally` calls those that wait to dash to him, each hitting for `damage`
     # with the responses `ids` (as `responses` gives them), the call's last contact with `last` when all `wake.most` were out.
     "wake": dict(gap=False),
+    "absorb": dict(ticks=0),
+    "pulse": dict(life=0),
     "rally": dict(damage=0, ids=[0] * 6, last=None),
     # (HPA-1081) `spend` takes every afterimage that waits: each becomes the object `action` (priority `z`) where it stood,
-    # or with action 0 is only gone.
-    "spend": dict(action=0, offset=0, z=0),
+    # or with action 0 is only gone. Fill missing copies at these forward offsets, in source px.
+    "spend": dict(action=0, offset=0, z=0, fill=[]),
     # (HPA-1080, src/game/rules/vault.ts) `vault` leaps the owner over the opponent it met, in an arc of `ticks` ticks,
     # `rise` px high, down `past` px beyond it (source px). With `wake`, he leaves an afterimage at its top, whichever
     # script he is in by then.
@@ -788,7 +790,13 @@ def memory_keys(memory):
     """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with,
     the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there, and the
     payback its full recall ends in."""
-    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")] + ([memory["recall"]["payback"]] if "recall" in memory else [])
+    keys = [memory[k] for k in ("riposte", "spark", "slash", "swipe")]
+    if "recall" in memory:
+        keys.append(memory["recall"]["payback"])
+    for name in ("parry", "stockParry"):
+        if name in memory:
+            keys.extend(memory[name][k] for k in ("stance", "strike"))
+    return keys
 
 
 def memory_data(who, spec, scripts, folder):
@@ -813,6 +821,18 @@ def memory_data(who, spec, scripts, folder):
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
     if bad := [k for k in MEMORY_FIELDS if k not in MEMORY_CLIPS and (type(memory[k]) is not int or memory[k] < 1)]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    for name in ("parry", "stockParry"):
+        if name not in memory:
+            continue
+        parry = memory[name]
+        if (not isinstance(parry, dict) or set(parry) != {"stance", "ticks", "strike"}
+                or any(type(n) is not int or n < 1 for n in parry.values())):
+            sys.exit(f"{who}'s memory {name} needs positive integers for stance, ticks and strike; refusing to export.")
+        strike = scripts.get(str(parry["strike"]), {})
+        if name == "parry" and not any(e["op"] == "box" and e["t"] == 0 and e.get("w") for e in strike.get("events", [])):
+            sys.exit(f"{who}'s parry needs a strike with an immediate hit box; refusing to export.")
+        if name == "stockParry" and not any(e["op"] == "apply" and e["t"] == 0 for e in strike.get("events", [])):
+            sys.exit(f"{who}'s stockParry needs a strike that seizes the attacker immediately; refusing to export.")
     if "recall" in memory:
         recall = memory["recall"]
         if not isinstance(recall, dict):
@@ -842,7 +862,7 @@ def memory_data(who, spec, scripts, folder):
         sys.exit(f"{who}'s memory plays the clips {lost}, which its sound/ folder lacks; refusing to export.")
     if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
         sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
-    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall"}):
+    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall", "parry", "stockParry"}):
         sys.exit(f"{who}'s memory has {extra}, which are not memory settings; refusing to export.")
     return dict(memory)
 
@@ -1067,8 +1087,41 @@ def phase_swaps(who, swaps, name):
     return out
 
 
+def check_hit_impact(who, impact, drawings):
+    """A recoil needs at least one frame to draw, and the mixer alternates exactly two flinches."""
+    if not isinstance(impact, dict):
+        sys.exit(f"{who}'s hitImpact must be an object.")
+    flinches = impact.get("flinches")
+    if (not isinstance(flinches, list) or len(flinches) != 2
+            or not all(isinstance(clip, str) and clip for clip in flinches)):
+        sys.exit(f"{who}'s hitImpact.flinches must name two clips.")
+    chain = impact.get("chain")
+    if not isinstance(chain, list) or not chain:
+        sys.exit(f"{who}'s hitImpact.chain must contain at least one recoil sequence.")
+
+    def check_sequence(name, sequence):
+        if not isinstance(sequence, list) or not sequence:
+            sys.exit(f"{who}'s hitImpact.{name} must contain at least one frame.")
+        for i, frame in enumerate(sequence):
+            if (not isinstance(frame, list) or len(frame) != 2 or type(frame[0]) is not int
+                    or frame[0] not in drawings or type(frame[1]) is not int or frame[1] <= 0):
+                sys.exit(f"{who}'s hitImpact.{name}[{i}] needs a known drawing and a positive integer tick count.")
+
+    for i, sequence in enumerate(chain):
+        check_sequence(f"chain[{i}]", sequence)
+    check_sequence("heavy", impact.get("heavy"))
+
+
+def check_stats(who, spec):
+    """The optional desperation share of spec.json `stats.scale` (the percent of each low-life loss the fighter still
+    takes), a whole number from 1 to 100 when present. JSON true is a Python int, but no share."""
+    stats = spec.get("stats", {})
+    if "scale" in stats and (type(stats["scale"]) is not int or not 1 <= stats["scale"] <= 100):
+        sys.exit(f"{who}'s stats.scale is {stats['scale']!r}, not a whole number from 1 to 100; refusing to export.")
+
+
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr", "dark",
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "rebirth", "learned", "br", "brCrowd", "outsideBr", "dark",
              "downwind", "upwind")
 
 
@@ -1157,6 +1210,7 @@ def export_authored(fighter, folder, donors, originals=()):
     spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
     anchors = json.loads((folder / "anchors.json").read_text(encoding="utf8"))
     who = spec["name"]
+    check_stats(who, spec)
     if spec["donor"] not in donors:
         sys.exit(f"{who}'s donor {spec['donor']} is not a donor the export offers (`donors` in export_assets.py's "
                  "main()); refusing to export.")
@@ -1246,7 +1300,7 @@ def export_authored(fighter, folder, donors, originals=()):
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
-    if not wake and any(e["op"] in ("wake", "rally", "spend") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
+    if not wake and any(e["op"] in ("wake", "rally", "spend", "absorb", "pulse") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves leave or call a wake, which needs a wake block; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
@@ -1327,6 +1381,15 @@ def export_authored(fighter, folder, donors, originals=()):
 
     for name, sequence in spec.get("results", {}).items():
         clips[name] = [pose(image, ticks) for image, ticks in sequence]
+    # Grounded recoil changes drawings per contact, independently of the reaction's timeline.
+    if "hitImpact" in spec:
+        impact = spec["hitImpact"]
+        check_hit_impact(who, impact, drawings)
+
+        def recoil(sequence):
+            return [pose(image, ticks) for image, ticks in sequence]
+
+        data["hitImpact"] = dict(chain=[recoil(sequence) for sequence in impact["chain"]], heavy=recoil(impact["heavy"]))
     if impact := spec.get("blockImpact"):
         for name, frames in list(clips.items()):
             if not re.search(r"^(?:guard|crouchGuard|airGuard)$|Block|^block|TimeStopGuard|^timeStopGuard", name):
@@ -1589,6 +1652,8 @@ def export_authored(fighter, folder, donors, originals=()):
         wake["sounds"] = {k: own_sound(clip) for k, clip in wake["sounds"].items()}
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
+    if impact := spec.get("hitImpact"):
+        data["hitImpact"]["flinches"] = [own_sound(clip) for clip in impact["flinches"]]
     # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, under every
     # number the clip has, for a clip some cue, `sounds` or memory plays.
     volumes = spec.get("volumes", {})
@@ -1603,7 +1668,7 @@ def export_authored(fighter, folder, donors, originals=()):
     data["soundVolumes"] = {n: volumes[clip] for n, clip in clips_by_index.items() if clip in volumes}
     # Reactions share the fighter's voice channel, but sit below move calls and KOs.
     data["voiceSounds"] = {
-        n: "reaction" if clip in ("voice-flinch.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
+        n: "reaction" if clip in ("voice-flinch.wav", "voice-flinch-alt.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
         for n, clip in clips_by_index.items() if clip.startswith("voice-")
     }
     # (HPA-1081) Events that mark lines make him a voiced fighter with no `voice-` clip of his (scene.ts).

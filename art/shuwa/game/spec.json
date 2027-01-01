@@ -16,7 +16,7 @@
       ["dash", 13]
     ],
     "backDash": 14,
-    "labels": { "iori": "Barrier", "ex": "Recharge" },
+    "labels": { "iori": "Ultra Catch", "ex": "Recharge" },
     "lowLifeSupers": ["263", "264", "265"]
   },
   "story": {
@@ -45,7 +45,8 @@
   "stats": {
     "life": 480,
     "stocks": 3,
-    "chip": 20
+    "chip": 20,
+    "scale": 65
   },
   "commands": {
     "keep": [2, 4, 10, 11, 12, 13, 14, 17, 18, 19, 20],
@@ -60,7 +61,7 @@
       "3": "GIANT STEP",
       "8": "SHUWATCH",
       "9": "SPECIUM",
-      "15": "BARRIER",
+      "15": "ULTRA CATCH",
       "16": "RECHARGE"
     },
     "steps": {
@@ -109,10 +110,10 @@
       },
       "15": {
         "window": 35,
-        "near": 12261,
-        "far": 12261,
+        "near": 16010,
+        "far": 16010,
         "air": 0,
-        "crouch": 12261,
+        "crouch": 16010,
         "steps": [12288, 12292, 12288, 12290, 8208]
       },
       "16": {
@@ -223,11 +224,12 @@
     "360": "lantern-high",
     "361": "lantern-high",
     "362": "lantern-lift",
-    "363": "hit-47",
+    "363": "en300-bare",
     "364": "idle-b",
     "365": "idle-c",
     "366": "idle-a",
     "420": "timeover",
+    "421": "en300-gear",
     "422": "idle-a",
     "423": "hit-47",
     "429": "p-fire",
@@ -244,7 +246,11 @@
     "7000": "brace",
     "7001": "brace-low",
     "7002": "brace-air",
-    "7003": "spent"
+    "7003": "spent",
+    "7010": "recoil-head",
+    "7011": "recoil-body",
+    "7012": "recoil-stagger",
+    "7013": "recoil-recover"
   },
   "scriptImages": {
     "231": {
@@ -263,6 +269,15 @@
   ],
   "drop": {},
   "moves": "moves.json",
+  "patch": [
+    {
+      "script": "102",
+      "variants": true,
+      "op": "motion",
+      "vx": -5,
+      "set": { "vx": -30, "vy": -5 }
+    }
+  ],
   "cutInputs": [37, 237, 238],
   "ui": {
     "portrait": "ui/portrait.png",
@@ -286,9 +301,6 @@
     "22": "transform.wav",
     "11008": "voice-jp-shuwatch.wav",
     "11021": "shuwatch-takeoff.wav",
-    "12021": "voice-jp-barrier.wav",
-    "12038": "barrier-rise.wav",
-    "12041": "barrier-reflect.wav",
     "13009": "recharge-hum.wav",
     "14014": "voice-jp-giant-step.wav",
     "14051": "giant-fall.wav",
@@ -298,7 +310,8 @@
   },
   "levels": {
     "231": 31,
-    "16000": 31
+    "16000": 31,
+    "16010": 31
   },
   "cpuStocks": {
     "2": 3,
@@ -382,6 +395,13 @@
           "duration": 1
         }
       ]
+    },
+    {
+      "flags": 0,
+      "probability": 18,
+      "min": 0,
+      "max": 130,
+      "steps": [{ "direction": 0, "command": 15, "duration": 1 }]
     }
   ],
   "form": {
@@ -405,7 +425,8 @@
       "16000",
       "11278",
       "11280",
-      "12261",
+      "16010",
+      "16011",
       "263",
       "264",
       "14347",
@@ -450,24 +471,6 @@
       },
       "cpu": {
         "13": 8
-      }
-    },
-    {
-      "move": "BARRIER",
-      "donor": "alex",
-      "base": 12000,
-      "actions": [261],
-      "cut": [274],
-      "variables": {
-        "2": 11
-      },
-      "images": {
-        "235": "b-235",
-        "236": "b-236",
-        "141": "idle-a"
-      },
-      "cpu": {
-        "16": 15
       }
     },
     {
@@ -625,8 +628,36 @@
       "clip": "voice-join.wav",
       "replace": 45,
       "at": { "32": 211, "32+2": 211, "32+3": 162, "33": 217, "34": 213 }
-    }
+    },
+    { "clip": "chuck-whoosh.wav", "at": { "16010": 8 } },
+    { "clip": "voice-heavy.wav", "at": { "16011": 5 } },
+    { "clip": "giant-stomp.wav", "at": { "16011": 38 }, "gain": 0.7 },
+    { "clip": "voice-jp-flash-beam.wav", "at": { "16000": 0 } },
+    {
+      "clip": "lantern-rattle.wav",
+      "at": { "clip:hit": 1, "clip:down": 0, "clip:knockdown": 0 }
+    },
+    { "clip": "knee-clunk.wav", "at": { "clip:hitHeavy": 2, "pose:75+16": 2 } }
   ],
+  "hitImpact": {
+    "flinches": ["voice-flinch.wav", "voice-flinch-alt.wav"],
+    "chain": [
+      [
+        [7010, 12],
+        [7011, 10],
+        [7013, 8]
+      ],
+      [
+        [7011, 18],
+        [7013, 12]
+      ]
+    ],
+    "heavy": [
+      [7011, 6],
+      [7012, 19],
+      [7013, 9]
+    ]
+  },
   "blockImpact": {
     "stand": 7000,
     "low": 7001,

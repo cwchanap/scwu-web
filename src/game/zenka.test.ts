@@ -10,6 +10,7 @@ import {
 } from './animations';
 import { faceImage, FIGHT_TICK } from './hud';
 import { Match } from './match';
+import { fighterPose } from './matchActors';
 import type { Effect, Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
@@ -217,6 +218,61 @@ describe('ZENKA (31 ZENKA.PLAYER)', () => {
       stock: 2,
     });
   });
+
+  it.each([
+    ['shuwa', 47, 363, 102, 421],
+    ['delta', 47, 363, 102, 421],
+    ['toppa', 10202, 132, 106, 133],
+    ['saiba', 47, 363, 102, 421],
+    ['fivetimes', 202, 124, 145, 123],
+  ] as const)(
+    'En300 and En500 separate %s from its own moving sprite',
+    (who, held, body, clip, part) => {
+      for (const image of [body, part]) {
+        expect(
+          CHARACTERS[who].images.find((i) => i.index === image)?.filename,
+        ).toBe(`${who}/${image}.png`);
+      }
+      for (const [side, stock, response] of [
+        [1, 3, 46],
+        [-1, 5, 47],
+      ]) {
+        const match = new Match('practice', false, 3, ['zenka', who]);
+        const [zenka, victim] = match.fighters;
+        victim.x = zenka.x + side * 200;
+        zenka.stock = stock;
+        match.step({}, {});
+        match.step({}, {});
+        match.step({ changeAttack: true }, {});
+        const reaction = responsesOf(who)[response];
+        for (let t = 0; t < 600 && now(victim) !== reaction; t++)
+          match.step({}, {});
+        expect(now(victim)).toBe(reaction);
+        const advance = (ticks: number) => {
+          for (let t = 0; t < ticks; t++) match.step({}, {});
+        };
+        advance(229);
+        expect(fighterPose(victim).image).toBe(held);
+        advance(1);
+        expect(fighterPose(victim).image).toBe(body);
+        const moving = match.effects.find(
+          (e) => e.who === who && e.clip === clip,
+        )!;
+        expect(animationFrame(moving.clip, moving.age, who).image).toBe(part);
+        const separation = () => (victim.x - moving.x) * victim.facing;
+        const initial = separation();
+        advance(300);
+        // ZOMA's torn clothes drift much farther than the split bodies.
+        const clothes = who === 'shuwa' || who === 'delta';
+        expect(separation() - initial).toBeGreaterThan(clothes ? 150 : 40);
+        if (who === 'delta') expect(victim.armour).toBe(0);
+        advance(20);
+        expect(now(victim)).toBe('fly');
+        expect(victim.hp).toBe(stock === 3 ? lifeOf(who) - 261 : 0);
+        expect(match.effects.includes(moving)).toBe(false);
+      }
+    },
+  );
 
   it('cancels FIRE BALL, which sets variable 6 (PC 3390), into SC SUPER for two stocks', () => {
     for (const [key, mine, damage] of [

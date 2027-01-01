@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTHORED_SETTINGS, authoredOf, numberAuthored } from './authored';
 import {
   AUTHORED,
@@ -16,6 +16,7 @@ import type { Who } from './characters';
 import { cellOf } from './grid';
 import { Match } from './match';
 import { BOSSES, ROSTER } from './select';
+import { pose, RYUKO, strike } from './testing';
 import { scenarioOf } from './story';
 
 // Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
@@ -67,6 +68,27 @@ describe('authored fighters', () => {
     }
     expect(authoredOf('ryuko')).toBeUndefined();
   });
+
+  it.each([
+    ['delta', 7],
+    ['fivetimes', 9],
+    ['saiba', 16],
+    ['shuwa', 19],
+    ['toppa', 19],
+  ] as const)(
+    'keeps the authored share of a crouching punch at desperation: %s loses %i',
+    (who, loss) => {
+      const match = new Match('practice', false, 0, ['ryuko', who]);
+      const [striker, victim] = match.fighters;
+      victim.x = striker.x + 200;
+      pose(match, victim, 'idle', 12);
+      victim.hp = match.lifeLineMark(victim);
+      strike(match, striker, RYUKO.crouchPunch);
+      match.step();
+      match.step();
+      expect(match.lifeLineMark(victim) - victim.hp).toBe(loss);
+    },
+  );
 
   it('names real controls in its keys and labels, and takes its donor from the originals', () => {
     // The controls a command entry or a button enters.
@@ -134,12 +156,12 @@ describe('DELTA’s seat', () => {
 
 // HPA-1053: SAIBA's select cell, read from her spec.
 describe('SAIBA’s seat', () => {
-  it('is cell 33, VS single only, on the Greek temple, with her own name lettering', () => {
+  it('is cell 33, VS single and story, on the Greek temple, with her own name lettering', () => {
     expect(authoredOf('saiba')).toMatchObject({
       name: 'SAIBA',
       seat: 33,
       player: 54,
-      modes: ['single'],
+      modes: ['single', 'story'],
       stage: 'greek',
     });
     expect(authoredOf('saiba')!.nameImage).toBeGreaterThan(0);
@@ -184,6 +206,18 @@ describe('generated stubs', () => {
     expect(isGeneratedStub([1])).toBe(true);
     expect(isGeneratedStub({})).toBe(true);
     expect(isGeneratedStub({ life: 500 })).toBe(false);
+  });
+
+  it('loads the command scanner when a preview omits 5-TIMES', async () => {
+    // Re-evaluate only commands.ts, leaving the shared roster intact.
+    vi.doMock('./characters', () => ({ CHARACTERS: ORIGINALS }));
+    try {
+      const url = './commands.ts?preview';
+      const { entriesOf } = await import(/* @vite-ignore */ url);
+      expect(entriesOf('ryuko')).toBe(ORIGINALS.ryuko.commands.entries);
+    } finally {
+      vi.doUnmock('./characters');
+    }
   });
 
   it('keeps real exports and records {} stubs as omitted', () => {

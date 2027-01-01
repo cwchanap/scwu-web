@@ -238,7 +238,7 @@ them from nothing, draw it with form `key` and the `FIX:` line left out, then on
 at the bottom-centre of the whole sprite, like the lying ones. The preview plays each move on the
 whole game screen (640 x 480) on stage `gi`, RYUKO standing in as the opponent 300 px ahead. Its timing follows the design
 where it names a time (JOIN blocked open 0.6 s, LANCE WALL's 0.2 s raise and 0.15 s drop, the catch's 0.3 s freeze,
-VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.8 s, BLASTER VOLTEKKA's 1.2 s rise and
+FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.8 s, BLASTER VOLTEKKA's 1.2 s rise and
 0.8 s landing); the rest is a first guess, and the game's timing is HPA-1009's and HPA-1010's.
 
 ## Step 5: the effects
@@ -371,7 +371,7 @@ The rules above, measured again on the new look's sprites:
 for him. He is the third authored fighter and the first new boss, on RYUKO's export as SHUWA is: her command table
 (jump 2 and its F and B, dash and back dash, Chuck, Hit Up, P and K), her reactions as a victim, her walk, jumps, guards,
 knockdown and get-up on his drawings, the sounds of the moves he keeps (his own effects and voice are HPA-1007's, `sound/`, wired in HPA-1011, below) and her shared Counter Hit (174), which shows his
-`tip-2` drawings (images 304 to 306). Life 500, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
+`tip-2` drawings (images 304 to 306). Life 550, five stocks, desperation scale 25, guard chip 40 (percent, as every fighter's), walk 230 and the
 double jump and air dash she has: all through the spec's `stats` or her export, nothing new in the engine. Seat 44, the last
 GATE LOCK cell. He opened in VS single alone; since 25 Dec 2026 he is the fifth boss (`modes: ["single", "story"]`, `"story":
 "boss"`), offered by story mode and B.R. as the other bosses are (`docs/gameplay.md`).
@@ -399,7 +399,7 @@ drawing stands in for hover more than 12 px apart, a copy with its own anchor st
 
 **No EX mode.** The intro's down-held jump into Chage Character (37) is cut (`cutInputs: [37]`), RYUKO's EX entry is not kept,
 and nothing of hers that spends a stock is kept either (the specials and supers are HPA-1009 and HPA-1010): `commands.keep` is
-her jump 2 (10 to 12), the dashes (13, 14), Hit Up (17, VAULT), Chuck (18, PRY), P (19) and K (20); `lowLifeSupers` is empty.
+the dashes (13, 14), Hit Up (17, VAULT), Chuck (18, PRY), P (19) and K (20). Jump 2 moves to entries 21–23 to make room for the counters ahead of the shorter H motions. `lowLifeSupers` is empty.
 
 **What the spec maps.** `images` maps each of 68 RYUKO images to a drawing; image 63 is shared by her knockdown's lie and her
 KO's, so `clipImages` gives `down` (the KO's lie) his `ko`, numbered 10063 (the knockdown clips keep `down`). His `dash` and
@@ -508,17 +508,17 @@ only for their drawings and times; `armour.flash.x` and `y` are the fixed point 
 
 ### His lance skills (`moves.json`, HPA-1009 part 1)
 
-The round entrance uses 17080 and its projection 17081. They reuse the plain and armored walk cycles and the spark from JOIN. See `docs/evidence.md`, “DELTA’s walk-in and first-phase attacks”, for timings.
+The round entrance uses 17080 and its projection 17081. The armoured projection dives lance first through a ring of light. It lands on one knee, then stands and lifts away as DELTA emerges underneath. See `docs/evidence.md`, “DELTA’s walk-in and first-phase attacks”, for timings.
 
 Scripts 17010 up, each its own move; the numbers, windows and readings are `docs/evidence.md`, "DELTA's lance skills", and the rules
 `docs/gameplay.md`, "DELTA". LUNGE, SPLIT and JOIN are 17010, 17012 and 17014 (ticks 38, 36, 44; strikes at 10, 8, 16) and their contact stages
 17011 (17017 on guard) and 17013, which read the next G; JOIN blocked is 17015. PASS, BACK and ROUND are 17020, 17022, 17024 (36, 40, 42; strikes at 8,
-10, 14), stages 17021 (17026 on guard) and 17023, ROUND blocked 17025. Entry 8 (↓↓G) can also open 17024 directly. This starts a fresh ECHO recording, while the jump from BACK keeps all three steps. REAP is 17016, a sliding low sweep (56 ticks, strike at 18). CRASH INTRUDE is 17030 to 17032 (175, 151 and 115 ticks), and 17033 its landing (63), which 17031 and 17032 enter on their first tick once the round is decided, with the lane line's
+10, 14), stages 17021 (17026 on guard) and 17023, ROUND blocked 17025. Entry 8 (↓↓G) can also open 17024 directly. This starts a fresh ECHO recording, while the jump from BACK keeps all three steps. REAP is 17016 (entry 11), a sliding low sweep (56 ticks, strike at 18). CRASH INTRUDE is 17030 to 17032 (175, 151 and 115 ticks), and 17033 its landing (63), which 17031 and 17032 enter on their first tick once the round is decided, with the lane line's
 objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which closes its mark), both `freeze: "hold"`; LANCE WALL is 17040 (raise), 17041
 (up), 17042 (walking) and 17043 (drop), with the spinning disc 17051. The drawings (`game_art.py` copies them from `sprites/` and
 `fx/`, the same pixels): `lunge-1`/`-2`, `split-1`/`-2`, `shears-1` to `-3` (JOIN), `stuck`, `pass-1`/`-2`, `back-1` to `-3`,
 `round-1` to `-3`, `crash-1` to `-7`, `lane-level`, `lane-dive`, `wall-1` to `-5` and `disc-1` to `-4`. `spec.json` adds
-`commands.new` entries 6, 7, 9, 15 and 16, `game.keys` for F (CRASH INTRUDE) and E (LANCE WALL, held), their `levels` and the `guardWalk` block
+`commands.new` entries 6, 8, 9, 11, 15 and 16, `game.keys` for F (CRASH INTRUDE) and E (LANCE WALL, held), their `levels` and the `guardWalk` block
 (`art/shuwa/README.md`, "The game's spec"). His CPU's tables are below ("Seat, home stage, colours, CPU and guide", HPA-1011).
 
 ### His memory, the catch and the tell (`moves.json` and `spec.json`, HPA-1009 part 2)
@@ -543,25 +543,23 @@ Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK �
 - No refusal move: a command that cannot start is refused by the `veto` events its move opens with (`match.ts`, `command`): VOLTEKKA and
   FLASHBACK while a recall runs (variable 100 above 0), FLASHBACK with no learned shard (99 below 1), FULL RECALL when it does nothing
   (101 below 1: out of time, at or below its life mark), LANCE WALL while a recall runs or in BLASTER. A refused command enters nothing.
-- 17110 VOLTEKKA: `volt-1` 15 ticks, `volt-2` 85, `volt-3` 45, `volt-4` 30, `idle` 10; the beam is five boxes at ticks 100, 106, 112, 118
-  and 124 (26 each, kind 0x43: unguardable, re-arming; the box is the drawn beam: x 0 to 728 in front of him (centre 364, half width 364: the flare from 0, 19 tiles from 64 and the 56 px tip from 672), y -125, 72 tall), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
-  `beam-mid-*`) and 17113 (the tip, `beam-end-*`) spawned at tick 100 (`own`, `freeze: "hold"`, bound to the move), each ten frames of 3 ticks: 30 ticks, so they end at tick 130 as the box is cleared.
-- 17120 FLASHBACK: `flash-1` 40 ticks, then a cut each 16 ticks for each learned shard (`flash-2`, `flash-3`, 55 each, the `name` event at
-  each, `motion` 2250); a `turn` event at the start of each wind-up turns him to the opponent, so every cut is made forward, through him,
-  and lands wherever he stands; 17121 ends it early with 1 or 2 shards (`flash-4`, `burn`).
+- 17110 VOLTEKKA fires on tick 0 for one stock. The five guardable boxes at 0, 6, 12, 18 and 24 span x 0–728 and deal 26 each or 10 through guard. The beam ends on tick 30. The fighter clock keeps the beam attached to the chest crystal even through a first-tick block that pauses the spawned flare, tiles and tip (17111–17113) before their first frame. The firing pose protects him through tick 44. The plates then close over 40 vulnerable ticks.
+- 17120 FLASHBACK spends learned shards and no stock. After the flash and 40 ticks of preparation, each learned shard adds a cut for 50 damage or 20 through guard. Each cut turns to the target, shows the shard name and dashes through. 17121 ends the move after one or two cuts. Three cuts is the limit.
+- 17180 SKY BREAK (entry 10, →↓→H) spends one stock and burns held shards. Delta crouches, spins the lance, plants it and raises the tip. The stance catches a melee strike on ticks 0–59 and recovers for 32 ticks on a miss. A catch enters 17181, a 500-tick invulnerable hold. The thrust, launch and three passes take 10 each on ticks 24, 70, 157, 207 and 257. The dive releases the attacker for 40 on tick 422.
+- 17064 CROSS GUARD (entry 7, →↓←H) needs no stock or shards. He crouches, splits his lance and crosses the blades at his grip. `memory.parry` names the stance, its 24 active ticks and the immediate 45-damage answer (17065). Only the caught attacker takes the hit on tick 0. He thrusts with both halves, opens his arms and snaps the lance together. The afterimage holds the crossed pose during hit-stop. The contact spark drives both curved cuts, so their intersection follows the actual hit at either facing. FULL RECALL uses the same answer for melee strikes beyond RIPOSTE’s reach. When time expires during a knockdown, automatic PAYBACK waits for the opponent to rise.
 - 17130 FULL RECALL: `recall-1` 20 ticks and `recall-2` 30 with no body box (invulnerable); the donor's super flash (`spawn` 374 and the
   two freezes), then `recall` start 1 at tick 49. 17140 PAYBACK: `payback-1` 40 ticks with no body box (the shards flash), `payback-2`
   the dash 18, `payback-4` the open pose 80 (0.8 s); 17141 the tail after a hit (`payback-3`, 25) and 17142 the skid after a guard (`payback-4`, 80);
   17143 the trail object (`trail-1` to `-3`, two loops, 6 frames of 3 ticks = 18: the dash's own ticks, 40 to 58, so it is gone as `payback-2` is, and not behind him as he skids to a stop in `payback-4`).
 
-`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 150, `payback` 17140, `flash` 40, `bonus` 25,
+`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 165, `payback` 17140, `flash` 40, `bonus` 25,
 `max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
 kept as data; the rule they use is `src/game/rules/memory.ts`.
 
 ### The crack, BLASTER and BLASTER VOLTEKKA (`moves.json` and `spec.json`, HPA-1010 part 2)
 
 All authored (`docs/evidence.md`, "DELTA's crack at 30% life"). The `phase` block of `spec.json` (the contract is `art/shuwa/README.md`,
-"The game's spec") names the crack, 17150, at 150 life, with the settings of BLASTER: `stocks` 3, the green `tint`, the `vents` swap,
+"The game's spec") names the crack, 17150, at 165 life, with the settings of BLASTER: `stocks` 3, the green `tint`, the `vents` swap,
 `aura` 17155, `memory` five slots learned at the first landing, no `guard`, `walk` 350 and `armour`; `commands.new` entry 4 is
 BLASTER VOLTEKKA (↓←↓→G).
 
@@ -578,6 +576,7 @@ BLASTER VOLTEKKA (↓←↓→G).
   rays object 17161 (`rays-1`, `rays-2`, 5 ticks each, loops) at tick 120 and a jump at 249 to 17162, the landing (`bv-1` 10 ticks and
   `bv-5` 80 with his body: open for 0.8 s). The move opens with a `veto` outside BLASTER (the variable 38) and the stock test (fewer than
   three stocks: the donor's 251, as the cast's supers).
+  With the 50-tick super flash, 17161 appears at tick 170. The renderer sweeps the rays from each pose’s chest crystal to the screen edges, leaving the gap under him clear. Each hit briefly lights a line to its contact point.
 - Drawings: `art/delta/game/drawings/` gained the drawings of these moves and the effects (the `check/` and `prompts/` of the earlier
   steps made them); `game_art.py` places them (`anchors.json`: `burst`, `bv-*` and `clutch-*` have a `crystal` point for the armour's
   flash).
@@ -609,9 +608,9 @@ of the `echo` block and of the `echo` event is `art/shuwa/README.md`, "The game'
 
 The effects of `fx/` that his moves draw, each an `own` object with no box: the slashes 17070 (whole lance), 17071 (the same,
 behind him), 17072 (the halves crossed) and 17073 (one half), the join's spark 17074, the streaks 17075 and 17076 (behind him),
-CRASH INTRUDE's trails 17053 and 17054, its speed lines 17055 and its landing 17056, VOLTEKKA's charge 17114 and ECHO's ring 17171.
+CRASH INTRUDE's trails 17053 and 17054, its speed lines 17055 and its landing 17056 and ECHO's ring 17171.
 A slash is placed (`flags` 5, or 4 to draw it behind him) on the strike's first tick, not made to follow him (37, 36): one that
-follows waits out the hit pause and shows late. VOLTEKKA, FLASHBACK and BLASTER VOLTEKKA open with the cast's super flash,
+follows waits out the hit pause and shows late. VOLTEKKA, ECHO and SKY BREAK spawn RYUKO’s flash 371 behind both fighters on the stock payment. The stage fades back with the flash, so even ECHO’s four-tick pose shows the full effect without stopping play. FLASHBACK and BLASTER VOLTEKKA open with the cast's super flash,
 50 ticks, so every tick of theirs after the first is 50 later than the times in `docs/evidence.md`, "DELTA's supers".
 
 ### The shards on the HUD (HPA-1009 part 3)
@@ -629,19 +628,19 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 
 - **Seat 44 and the home stage.** `seat: 44` and `game.modes: ["single"]` were set in HPA-1008: he opens in VS single (as the 1P or the 2P) and free practice, and was locked in story, TEAM VS and B.R. (story and B.R. opened on 25 Dec 2026, when `modes` gained `story`). `game.stage: "spacenight"` (a new optional key of the game block, `art/shuwa/README.md`, "The game's spec") is the stage a non-story select-screen pick of him opens the match on (and its restarts); a story selection and TEAM VS bypass it, and the Menu's own stage choice is left as it was and plays again for the next pair (with Street Night chosen, his match plays Space Night, the next pair with no home stage Street Night); the exporter checks it against the stages it exported.
 - **Colours.** The eight schemes reach his drawings, portrait and the LANCE WALL disc. The crystals' tell and BLASTER's lit vents (`swaps.dark`, `white`, `vents`) are made from the colours a drawing shows after its scheme, and `src/game/deltaColours.test.ts` checks, over all eight, that every swap key comes through every scheme as it is and that no scheme paints a key or a swap's own colour onto a drawing.
-- **CPU.** Two tables in `spec.json`. `cpu` follows RYUKO's rows for the commands he keeps and is the calm table: ordinary steps or LANCE WALL’s walk-in from 150 source pixels, the lance and split chains, LUNGE · SPLIT · JOIN, PASS · BACK · ROUND, PRY to 100, CRASH INTRUDE from 300, VOLTEKKA from 120, FULL RECALL, and ECHO after LUNGE or PASS. Both tables can play REAP and require a learned shard for FLASHBACK. Every CRASH INTRUDE row writes CRASH INTRUDE's own command (15) three more times after its first step, 40 ticks and up to 50 more each: a CPU's command step is written into its input history afresh every tick, so the H its motion ends in is a fresh press on every tick it lasts and opens pass 2 (the H window of ticks 91 to 110 of the leap) and then the dive (ticks 67 to 86 of pass 2); a row of CRASH INTRUDE alone reached them only when the next row's presses happened to fall in the windows (4 of 169 calm starts in 72 matches reached pass 2, none the dive). The steps are not H (command 20), his kick's too: the CPU rolls a row while he is busy, the first step is then dropped, and H steps played the split chain once he was free (181 of 226 rows that never leapt in the 72 matches); command 15 leaps instead. `phase.cpu` is BLASTER's, whole: a walk-in that always rolls, the chains and skills, PRY, VAULT against a jumper, CRASH INTRUDE often from 200 (all three passes), BLASTER VOLTEKKA, FLASHBACK (5 in 100: it is the last row, so it overrides every other when it rolls, and it rolls only with a learned shard) and ECHO after LUNGE, PASS and CRASH INTRUDE (50 ticks after the last press, as the dive lands). A CPU's forward is toward its opponent and the guard never turns, so a walk-in's step that holds back (she jumped over him) holds no guard (`rules/guardwalk.ts` `guardKeyHeld`): the wall drops and the table raises it again, facing her. `cpuStocks` (`{"1": 1, "2": 1, "3": 3, "4": 3, "5": 1}`) gates every row that presses a super on the stocks it pays. `docs/evidence.md`, "DELTA's seat, home stage, colours, CPU and guide", has the odds, the measure and the readings.
+- **CPU.** Two tables in `spec.json`. `cpu` follows RYUKO's rows for the commands he keeps and is the calm table: ordinary steps or LANCE WALL’s walk-in from 150 source pixels, the lance and split chains, LUNGE · SPLIT · JOIN, PASS · BACK · ROUND, PRY to 100, CRASH INTRUDE from 200, VOLTEKKA from 225, FULL RECALL, and ECHO after LUNGE or PASS. Both tables can play REAP, CROSS GUARD and SKY BREAK and require a learned shard for FLASHBACK. Every CRASH INTRUDE row writes CRASH INTRUDE's own command (15) three more times after its first step, 40 ticks and up to 50 more each: a CPU's command step is written into its input history afresh every tick, so the H its motion ends in is a fresh press on every tick it lasts and opens pass 2 (the H window of ticks 91 to 110 of the leap) and then the dive (ticks 67 to 86 of pass 2); a row of CRASH INTRUDE alone reached them only when the next row's presses happened to fall in the windows (4 of 169 calm starts in 72 matches reached pass 2, none the dive). The steps are not H (command 20), his kick's too: the CPU rolls a row while he is busy, the first step is then dropped, and H steps played the split chain once he was free (181 of 226 rows that never leapt in the 72 matches); command 15 leaps instead. `phase.cpu` is BLASTER's, whole: a walk-in that always rolls, the chains and skills, PRY, VAULT against a jumper, CRASH INTRUDE often from 200 (all three passes), BLASTER VOLTEKKA, FLASHBACK (5 in 100: it is the last row, so it overrides every other when it rolls, and it rolls only with a learned shard) and ECHO after LUNGE, PASS and CRASH INTRUDE (50 ticks after the last press, as the dive lands). A CPU's forward is toward its opponent and the guard never turns, so a walk-in's step that holds back (she jumped over him) holds no guard (`rules/guardwalk.ts` `guardKeyHeld`): the wall drops and the table raises it again, facing her. `cpuStocks` (`{"1": 1, "3": 3, "4": 3, "5": 1, "10": 1}`) gates every row that presses a super on the stocks it pays. `docs/evidence.md`, "DELTA's seat, home stage, colours, CPU and guide", has the odds, the measure and the readings.
 - **B.R.** The extra pre-Blaster PASS roll is limited to fights outside B.R. The B.R. rows in both tables let him leap at close range and spin with ROUND when another enemy is present. In BLASTER he spends three stocks on BLASTER VOLTEKKA at the next grounded decision against multiple enemies.
 - **Guide.** `src/instructions/moves.ts`, the `delta` entry.
 
 ### His sounds (HPA-1011, `spec.json` and `sound/`)
 
-The 30 clips of HPA-1007 (`game/sound/`: 16 effects and 14 voice clips; `sound/README.md` has the prompts, "Where each clip plays" and "Where each voice clip plays") are wired by the spec alone: `cues` put a clip at a tick of a script, in place of the cast's stand-in sound where one played there, and `memory.chime`, `memory.clang`, `memory.cut` and `memory.burn` name the clips of the memory rule (the first two were the sound numbers 45 and 30). The exporter numbers every clip that `sounds` does not map from 20000 and puts each in his pack, `fighter-delta.bin`. `src/game/deltaSounds.test.ts` drives a duel and reads what plays at which tick; `src/exporter.test.ts` pins the pack and the memory clips.
+The 33 clips (`game/sound/`: 16 effects and 17 voice clips; `sound/README.md` has the prompts, "Where each clip plays" and "Where each voice clip plays") are wired by the spec alone: `cues` put a clip at a tick of a script, in place of the cast's stand-in sound where one played there, and `memory.chime`, `memory.clang`, `memory.cut` and `memory.burn` name the clips of the memory rule (the first two were the sound numbers 45 and 30). The exporter numbers every clip that `sounds` does not map from 20000 and puts each in his pack, `fighter-delta.bin`. `src/game/deltaSounds.test.ts` drives a duel and reads what plays at which tick; `src/exporter.test.ts` pins the pack and the memory clips.
 
 - **LANCE WALL's loop.** 17041 and 17042 had a loop of three 4-tick frames, so a sound at its start would have restarted every 0.12 s. They now hold the loop's frames five times (16 frames, 64 ticks, `loop` 1), so the loop is the 60 ticks of one turn of `lance-spin.wav` and its cue at tick 4 plays once for each turn.
 - **The cut.** A learned shot or any object cut by the lance plays `shot-cut` (`memory.cut`, new in the memory rule), no longer the catch's clang; a catch and a move turned aside still play `catch-clang`.
 - **The burn.** `shards-burn` is `memory.burn`, which the rule plays as the shards he holds start to burn (`memoryBurn`, whichever way it is reached: a `burn` event, the one a move owes until it ends, PAYBACK's end), once, and with no shard held, or shards that burn already, none. It was five cues at the `burn` events, which played with no shard held and stayed silent for a FLASHBACK hit in its wind-up and for PAYBACK.
 - **The lance's volume.** His lance clips were 2.4 to 5 dB louder than the RYUKO swishes they replace; the spec's `volumes` (`{clip: 0 to 1}`, the exporter's `soundVolumes`, applied by `scene.ts`) sets `lance-thrust`, `lance-slam`, `lance-split`, `join`, `lance-spin` and `fly-by` to their level, the WAVs untouched (`sound/README.md`, "Timing and mix", has the numbers).
-- **His voice.** None of RYUKO's voice plays for him. The spec's `sounds` (the way SHUWA's and TOPPA's specs work) maps her shouts 6, 10 and 12 to `voice-heavy`, her cries 1, 14 and 15 to `voice-hit` and her KO 16 to `voice-ko`; `cues` put `voice-light` and `voice-medium` on the first and second blows of both chains, `voice-heavy` on SMALL JOIN, a call on each of RIPOSTE, VOLTEKKA (as the beam fires), FLASHBACK, FULL RECALL (in her super shout's place, 7), PAYBACK, the crack, BLASTER VOLTEKKA and ECHO, `voice-hit` on the first frame of the launch-up and sweep reactions (RYUKO's Hit Up and crouching kick, which cry nothing for her) and `voice-win` on the win; a cue with `replace` and no clip silences her name call (45) in his entrance, which has no clip (`authored.py`, `art/shuwa/README.md`). With a voice he is a voiced fighter for the mixer (`scene.ts`): lines at 1, the hit cry at 0.8, every other sound of his at 0.35 and the court music at 0.25, as SHUWA and TOPPA are. ECHO's afterimage repeats the lance's sounds but not his voice (`match.ts`, `isVoiceSound`). `sound/README.md` has the table of her voice numbers and what each plays, and the loudness of all 14 clips: each is quieter than the line it takes the place of, so none has a volume.
+- **His voice.** DELTA says “忘れない。” on the VS portrait and in the normal CPU entrance. His flinch, heavy hit and knockdown use separate recordings. The donor’s name call stays silent. ECHO repeats the lance sounds alone. See `sound/README.md` for the cue table and levels.
 - **Kept from the cast.** The swishes of the moves he keeps (HIGH CUT, LOW SWEEP, SCISSOR, VAULT, PRY, the shared Counter Hit), the super flash (sound 22) at the start of his supers, and the hit sounds of the cast.
 
 ### Limitations

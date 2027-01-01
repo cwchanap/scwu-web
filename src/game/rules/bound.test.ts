@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Who } from '../characters';
 import { Match } from '../match';
 import { enter, made, playing, scriptsOf } from '../testing';
+import { timedHidden } from './timed';
 
 // HPA-1267, HPA-1269: an object bound to its owner's move or timed state
 // (rules/bound.ts), played through tiny moves that only these tests give two
@@ -87,6 +88,27 @@ describe('an object bound to its owner (HPA-1267, HPA-1269)', () => {
     expect(d.f.timed).toBeNull();
     d.step();
     expect(d.count(TIED)).toBe(0);
+  });
+
+  it('blinks out with its state’s warning, and not when bound to the move', () => {
+    const d = duel();
+    enter(d.match, d.f, GLOW);
+    d.until(() => d.count(TIED) > 0);
+    const tied = d.match.effects.find((e) => e.clip === TIED)!;
+    const hidden = (ticks: number | null) => {
+      d.f.timed = { ticks };
+      return timedHidden(tied, d.f);
+    };
+    expect([101, 100, 91, 90, 1].map(hidden)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(hidden(null)).toBe(false);
+    d.f.timed = { ticks: 100 };
+    expect(timedHidden({ ...tied, bound: LONG }, d.f)).toBe(false);
   });
 
   it('bound to the state while its owner has none: gone at its first step', () => {

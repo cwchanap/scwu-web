@@ -1,5 +1,5 @@
 import { swapsOf } from '../characters';
-import type { Fighter } from '../matchTypes';
+import type { Effect, Fighter } from '../matchTypes';
 
 // Authored (HPA-1267): a timed state, the fourth of the match rules TOPPA's
 // skills need, kept outside match.ts like the clock. It is written for any
@@ -24,7 +24,9 @@ import type { Fighter } from '../matchTypes';
 // `> 0` for the state and `= 2` for the lasting one. The screen reads
 // timedSwap through rules/index.ts: the colour swap the fighter's spec names
 // for its state (`swaps.state`, the exporter's `stateSwap`), shown on every
-// drawing of the fighter while the state runs and gone with it.
+// drawing of the fighter while the state runs and gone with it, blinking over
+// the last second of a counted one so its end is seen coming. An object bound to
+// the state (rules/bound.ts; SPIRAL ON's aura) blinks with it (timedHidden).
 
 // The player variable a move reads the state through (the lamp's is 10, the
 // stuck charge's 32, a burning fuse's 34).
@@ -65,8 +67,23 @@ export function timedRead(f: Fighter, variable: number) {
       : TIMED_RUNNING;
 }
 
+// The warning before a counted state ends: how many of its last ticks blink,
+// and how long each half of a blink lasts.
+export const TIMED_WARNING = 100;
+export const TIMED_BLINK = 10;
+
+const blinkedOff = ({ ticks }: Timed) =>
+  ticks !== null &&
+  ticks <= TIMED_WARNING &&
+  Math.floor((ticks - 1) / TIMED_BLINK) % 2 === 1;
+
 // The colour swap the fighter's drawings show while it is in the state (its
-// spec's `swaps.state`), none outside it or for a fighter whose spec names
-// none.
+// spec's `swaps.state`), none outside it, in the dark half of a warning blink
+// or for a fighter whose spec names none.
 export const timedSwap = (f: Fighter): string | undefined =>
-  f.timed ? swapsOf(f.who)?.state : undefined;
+  f.timed && !blinkedOff(f.timed) ? swapsOf(f.who)?.state : undefined;
+
+// Whether an object bound to its owner's state is in that dark half, and so is
+// not drawn this tick.
+export const timedHidden = (e: Effect, owner: Fighter): boolean =>
+  e.bound === 'state' && !!owner.timed && blinkedOff(owner.timed);

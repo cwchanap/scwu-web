@@ -1,5 +1,5 @@
 // 5-TIMES's sounds (HPA-1081, art/fivetimes/sound/README.md): his lines on
-// the donor's numbers, each at its own gain, and the wake's two effects.
+// the donor's numbers, each at its own gain, the entrance and the wake.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from './characters';
@@ -40,6 +40,21 @@ function leave(match: Match, f: Fighter, x: number) {
 }
 
 describe('5-TIMES: his lines', () => {
+  it('cues every FIRE blade and shakes the screen only on the first release', () => {
+    const { match } = fight();
+    const cues: number[] = [];
+    const shakes: number[] = [];
+    for (let t = 0; t < 105; t++) {
+      const before = match.quake;
+      match.step({ axe: t === 0 }, {});
+      for (const sound of match.sounds)
+        if (sound.owner === 0 && sound.index === 58) cues.push(t);
+      if (match.quake !== before) shakes.push(t);
+    }
+    expect(cues).toEqual([20, 33, 46, 59, 72]);
+    expect(shakes).toEqual([20]);
+  });
+
   it.each([
     ['ONE', 18020, 8, 0.32],
     ['TWO', 18030, 3, 0.35],
@@ -86,10 +101,31 @@ describe('5-TIMES: his lines', () => {
     }
   });
 
+  it('syncs the Commander effects with the descent, impact, five pulses and salute', () => {
+    const match = new Match('cpu', true, 7, ['ryuko', 'fivetimes']);
+    const boss = match.fighters[1];
+    const heard = [];
+    for (let t = 0; t < 300; t++) {
+      match.step();
+      if (boss.branch !== 18130) continue;
+      for (const cue of match.sounds) {
+        if (cue.owner === 1)
+          heard.push([boss.age, cue.index, cue.gain, !!cue.voice]);
+      }
+    }
+    expect(heard).toEqual([
+      [0, 20000, 0.57, false],
+      [60, 20001, 0.68, false],
+      [68, 20002, 0.26, false],
+      [87, 30, 0.54, true],
+      [139, 20003, 0.42, false],
+    ]);
+  });
+
   // What a player hears: the round's opening, then a round won.
   it('says both at 0.54 in a match', () => {
     // A seed that takes the usual lines, not the alternates.
-    const match = new Match('cpu', true, 2, ['fivetimes', 'ryuko']);
+    const match = new Match('cpu', true, 7, ['fivetimes', 'ryuko']);
     match.cpu.level = 0;
     const [one, two] = match.fighters;
     const opening: Match['sounds'] = [];

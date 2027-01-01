@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { sampleScene, type SceneRect } from '../training';
+import { pickPracticeFighters, sampleScene, type SceneRect } from '../training';
 
 // SAIBA (HPA-1051) in the production bundle: picked on the select screen's
 // seat 33 for practice, her own pack loads (520 life, no console errors), the
@@ -20,26 +20,13 @@ test('SAIBA is seated, brings the wind and lands a cut in practice', async ({
   });
   await page.goto('/');
 
-  // As toppa.spec.ts boots: G, S, G skip T2 and pick VS single. The 1P cursor
-  // leaves Ryuko's cell up, wrapping to the bottom row, up once more and one
-  // right to seat 33; G picks her, G seats Ryuko in 2P. Her 520 life (Ryuko's
-  // 510 is the other seat) is the sign her own data loaded.
+  // Wrap up to the bottom row, then up and right to seat 33.
   const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
   const health = page.locator('[aria-label="Match health"]');
-  await expect(async () => {
-    await page.reload();
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 30_000,
-    });
-    for (const key of ['g', 's', 'g', 'w', 'w', 'd', 'g', 'g']) {
-      await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
-    await expect(health).toContainText('520 510', { timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  const battle = await pickPracticeFighters(page, ['w', 'w', 'd', 'g', 'g']);
+  expect(battle.seats[0].key).toBe('saiba');
+  await expect(health).toContainText('520 510');
   const opponent = page.getByRole('meter', { name: 'Opponent health' });
-  await expect(failed).toBeHidden();
   await expect(health).toContainText('Action: idle', { timeout: 20_000 });
 
   await menu.click();

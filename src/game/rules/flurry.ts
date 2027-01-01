@@ -8,17 +8,10 @@ export function strikes(f: Fighter, source: Fighter | Effect) {
   if ('clip' in source) {
     if (source.who !== f.who) return 1;
     if (source.strikes) return source.strikes;
-    // Grenade (including its bounce) and FIRE. COMET RISE changes
-    // from the travelling crescent to the launch on its second contact.
-    const clip = parseInt(String(source.clip), 10);
-    if (clip === 212 || clip === 213 || clip === 227) return 5;
-    if (clip === 230) return 2;
-    if (clip === 18012) return 3;
-    return 1;
+    // Only FIVE-POINT COMET's shockwave splits a projectile contact.
+    return source.clip === 18112 ? 5 : 1;
   }
   switch (source.branch) {
-    case 208: // G has windows at ticks 7, 15 and 23.
-      return source.age < 23 ? 2 : 1;
     case 210: // J
     case 214: // airborne G/J
     case 221: // RED WAKE
@@ -41,12 +34,18 @@ export interface Flurry {
   x: number;
   y: number;
   delay: number;
+  beat: number;
   remaining: number;
   damage: number;
   triggeredPhase: boolean;
 }
 
-export const BEAT = 3;
+// Space the shockwave strikes far enough apart to see each impact.
+export const SHOT_BEAT = 6;
+export function strikeBeat(source: Fighter | Effect) {
+  // Air shots and returning copies with explicit shares use the melee beat.
+  return 'clip' in source && !source.strikes ? SHOT_BEAT : 3;
+}
 export const OFFSETS = [
   [0, -24],
   [22, 14],

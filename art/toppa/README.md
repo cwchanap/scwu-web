@@ -250,7 +250,7 @@ from the `ui` batch of `poses.txt`. `ui/README.md` has how each piece was drawn 
 `anchors.json`, `drawings/` and `ui/` (above). `art/shuwa/README.md`, "The game's spec", is the contract for the spec; what is
 TOPPA's own is below. She is the second authored fighter, on CHUNG's export: his command table (jump 2 and its F and B, dash and
 back dash, Chuck, Hit Up, P and K), his reactions, his sound effects (her voice and her own effects replace his voice and add to his effects, HPA-1269: `sound/README.md`, "Where each clip plays") and his shared Counter Hit (177,
-which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, seat 43 (a GATE LOCK cell; VS single and, since HPA-1072, story mode).
+which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, CHUNG’s desperation scale 65, seat 43 (a GATE LOCK cell; VS single and, since HPA-1072, story mode).
 
 ```sh
 bun run assets                           # first on a clean checkout: game_art.py reads CHUNG's export (generated/chung.json)
@@ -258,8 +258,8 @@ python3 -I art/toppa/tools/game_art.py   # sprites/ -> game/drawings/*.png and g
 bun run assets                           # the exporter builds src/game/generated/toppa.json from the folder
 ```
 
-`tools/game_art.py` (its docstring has the details) writes the 132 drawings the folder uses as shared-palette PNGs, the same
-pixels as `sprites/` and `fx/` (85 body drawings and, since HPA-1267, 47 effects: the holes, dirt and dust, the bit and its blasts, the dynamite, the columns, the three drills and the aura, which keep their own colours in a palette of their own), and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
+`tools/game_art.py` (its docstring has the details) writes the 144 drawings the folder uses as shared-palette PNGs, the same
+pixels as `sprites/` and `fx/` (97 body drawings and, since HPA-1267, 47 effects: the holes, dirt and dust, the bit and its blasts, the dynamite, the columns, the three drills and the aura, which keep their own colours in a palette of their own), and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
 above his position point (the apex of his jump 50 px, his launch poses 35), so a drawing that stands in for one takes its anchor
 moved down by that hover and she lands where he did, hurt boxes and all.
 
@@ -275,10 +275,10 @@ and 208 his knockdown and his KO's lie. `clipImages` gives the clips of the seco
 (one drawing, `fall`), and `jump-2` shows only on its one image (126).
 
 **Hover.** A drawing has one anchor, so the images it stands in for must hover alike (`tools/game_art.py` stops when two differ
-by more than 3 px). CHUNG's launch poses 202 and 203 (35 and 20 px) and 205 and 206 (35 and 8 px) do not, so 203 and 206 map to
+by more than 3 px). CHUNG's launch poses 202 and 203 (0 and 20 px) and 205 and 206 (35 and 8 px) do not, so 203 and 206 map to
 `air-hit-up` and `fly-low`, the same pixels as `air-hit` and `fly` with the anchor of their own (`COPIES` in `game_art.py`):
 203 is the pose she is launched up in (`launchUp`, `uppercut`, `chuckUp`, as a Hit Up does it) and the wall flight, and 206 is in the
-twist's spin. Her `tumble` stands in for 204 and 207 (33 and 35 px), which are within the 3.
+twist's spin. Image 202 uses air hit 78 as its placement reference (`placedFirst`), which removes the 62 px shift toward the attacker. Her `tumble` stands in for 204 and 207 (33 and 35 px), which are within the 3.
 
 ### Her basic attacks (`moves.json`)
 

@@ -816,8 +816,8 @@ export function createHud(
       fontSize: '15px',
       fontStyle: 'italic bold',
       color: '#ffd24a',
-      stroke: '#7a2d00',
-      strokeThickness: 3,
+      stroke: '#180d1d',
+      strokeThickness: 5,
     })
     .setOrigin(0.5)
     .setScrollFactor(0)

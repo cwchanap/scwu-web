@@ -1,0 +1,5 @@
+outs:
+- md5: 42121e0ccca07816331ba2812d37949a
+  size: 515160
+  hash: md5
+  path: lasttrain.png

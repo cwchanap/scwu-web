@@ -1,21 +1,39 @@
-# B.R. stage backgrounds
+# B.R. stages
 
-Four new backgrounds for B.R. (HPA-1235): two for B.R. LONG, two for B.R. CHAOS. `game/<stage>.png` is what the game
-reads: one flat 256-colour palette PNG per stage, at its size in source pixels. `game/stages.json` names each stage and
-the original stage whose music it plays; `scripts/authored_stages.py` exports them after the 18 originals (HPA-1236).
+LONG and CHAOS draw from the same eight stages. Each has a flat 256-colour PNG and its own instrumental theme
+in `game/`. The stage key names both files. `game/stages.json` gives the display name and the original stage whose
+scripts control when the music starts and stops. `scripts/authored_stages.py` exports them after the 18 originals.
 
-| Stage          | File                 | Mode       | Size       |
-| -------------- | -------------------- | ---------- | ---------- |
-| Expo Skybridge | `game/skybridge.png` | B.R. LONG  | 1280 × 960 |
-| Summer Shore   | `game/beach.png`     | B.R. LONG  | 1280 × 960 |
-| Z Carrier Deck | `game/deck.png`      | B.R. CHAOS | 1920 × 960 |
-| Chaos Rift     | `game/rift.png`      | B.R. CHAOS | 1280 × 960 |
+| Stage          | Key           | Size       | Theme                             | BPM |
+| -------------- | ------------- | ---------- | --------------------------------- | --- |
+| Expo Skybridge | `skybridge`   | 1280 × 960 | Orchestral overture and piano     | 144 |
+| Summer Shore   | `beach`       | 1280 × 960 | Surf guitar and samba funk        | 132 |
+| Z Carrier Deck | `deck`        | 1920 × 960 | Japanese power metal              | 180 |
+| Chaos Rift     | `rift`        | 1280 × 960 | Dark chamber orchestra            | 168 |
+| Lantern Ferry  | `hanami`      | 1280 × 960 | Shamisen, shinobue and taiko rock | 144 |
+| Petal Line     | `lasttrain`   | 1280 × 960 | Shinobue, koto, strings and taiko | 136 |
+| Eclipse Throne | `orrery`      | 1280 × 960 | Symphonic metal and pipe organ    | 152 |
+| Thunder Bell   | `thunderbell` | 1280 × 960 | Taiko, shamisen and rock guitar   | 150 |
+
+Keep future themes free of electronic music. Petal Line uses the pace of Sakura Night with an acoustic ensemble and no jazz.
+
+The themes were generated with ElevenLabs Music v2, trimmed to whole bars and crossfaded for looping.
+DVC tracks each background PNG and stereo MP3 (48 kHz, 160 kbps, about −13.5 LUFS) separately.
+Run `bun run assets:pull` to fetch both files for every stage.
+The exporter publishes them as `sounds/<key>.mp3` for on-demand loading.
 
 Every background keeps the game's stage rules: the floor's back edge is one straight line between rows 846 and 870
 (fighters' feet are at 904) with nothing standing in front of it, no fighters, HUD, frame or watermark, only the
 lettering the design names, a calmer band from row 600 to the floor, and a simpler top half.
 
-## How they were made
+## The four night stages
+
+Lantern Ferry and Petal Line take their palette from Sakura Night. Eclipse Throne and Thunder Bell use the red
+and gold architecture of Alpha’s ZM Office T2 as inspiration. The artwork was generated with ImageGen and
+reframed for the 640 × 480 gameplay camera. The landmarks sit in the lower half of each 1280 × 960 image
+so they stay visible during ground combat. The fighting strip starts at row 856 in all four.
+
+## How the first four backgrounds were made
 
 1. **First pass** (1 Dec 2026): `draw.sh` repainted each layout sketch (`refs/<stage>.png`, from the design's flat
    concepts) with two of the game's own backgrounds as style references, two candidates per stage, with codex
@@ -42,4 +60,4 @@ python3 tools/build.py                                 # game/*.png and out/prev
 python3 tools/view.py                                  # out/preview/view-*.png, full-*.png, views.png
 ```
 
-`source/`, `refs/` and `game/*.png` are DVC-tracked (`art/README.md`, "Binaries in DVC"); `out/` is scratch.
+`source/`, `refs/`, `game/*.png` and `game/*.mp3` are DVC-tracked (`art/README.md`, "Binaries in DVC"); `out/` is scratch.

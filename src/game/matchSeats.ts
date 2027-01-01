@@ -12,6 +12,7 @@ import {
   generatedPalette,
 } from './palettes';
 import { ROSTER, takePalette } from './select';
+import { updateStoryWind } from './rules/wind';
 import { middleShift } from './stages';
 import type { Battle, Slot } from './story';
 import { MAX_FIGHTERS } from './matchWorld';
@@ -399,6 +400,7 @@ export function arrive(
   } else if (!arrivalDue(match, i)) return;
   match.waits[i] = null;
   f.present = true;
+  updateStoryWind(match, f);
   takeSeat(match, i);
   opening(match, f);
 }

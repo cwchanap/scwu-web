@@ -4,17 +4,18 @@
   "seat": 29,
   "player": 53,
   "game": {
-    "modes": ["single"],
+    "modes": ["single", "story"],
     "keys": [
       ["getterBeam", 2],
-      ["musashi", 3],
+      ["musashi", 8],
       ["changeAttack", 1],
+      ["megaBeam", 3],
       ["drill", 4],
       ["axe", 5],
       ["iori", 6],
-      ["dash", 10],
-      ["ex", 7],
-      ["blackRush", 8]
+      ["dash", 19],
+      ["ex", 10],
+      ["blackRush", 9]
     ],
     "backDash": 11,
     "labels": {
@@ -22,21 +23,16 @@
       "musashi": "Pin 5",
       "changeAttack": "Comet",
       "iori": "Red wake",
-      "ex": "Catch up"
+      "ex": "Catch up",
+      "megaBeam": "SB"
     },
     "lowLifeSupers": []
   },
-  "stats": {
-    "life": 550,
-    "stocks": 5,
-    "chip": 30
-  },
-  "opening": {
-    "script": 71,
-    "en": 400
-  },
+  "story": "boss",
+  "stats": { "life": 400, "stocks": 5, "chip": 30, "scale": 30 },
+  "opening": { "script": 71, "en": 400 },
   "commands": {
-    "keep": [4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19],
+    "keep": [4, 5, 6, 11, 12, 14, 15, 17, 18],
     "new": {
       "1": {
         "window": 85,
@@ -52,15 +48,55 @@
         "far": 18070,
         "air": 0,
         "crouch": 18070,
-        "steps": [12288, 12292, 12288, 12290, 12288, 12301, 12288, 12290, 8320]
+        "steps": [12292, 12290, 12292, 12290, 8320]
       },
       "3": {
+        "window": 50,
+        "near": 238,
+        "far": 238,
+        "air": 0,
+        "crouch": 238,
+        "steps": [12292, 12290, 12292, 12290, 8208]
+      },
+      "7": {
+        "window": 50,
+        "near": 18120,
+        "far": 18120,
+        "air": 0,
+        "crouch": 18120,
+        "steps": [12292, 12294, 12292, 12294, 8320]
+      },
+      "8": {
         "window": 50,
         "near": 18080,
         "far": 18080,
         "air": 0,
         "crouch": 18080,
-        "steps": [12288, 12292, 12288, 12290, 12288, 12301, 12288, 12290, 8208]
+        "steps": [12292, 12294, 12292, 12294, 8208]
+      },
+      "9": {
+        "window": 40,
+        "near": 18020,
+        "far": 18020,
+        "air": 0,
+        "crouch": 18020,
+        "steps": [12288, 12292, 12288, 12294, 8208]
+      },
+      "10": {
+        "window": 40,
+        "near": 18001,
+        "far": 18001,
+        "air": 0,
+        "crouch": 18001,
+        "steps": [12288, 12292, 12288, 12294, 8320]
+      },
+      "13": {
+        "window": 10,
+        "near": 18110,
+        "far": 18110,
+        "crouch": 18110,
+        "air": 0,
+        "steps": [8224]
       },
       "16": {
         "window": 10,
@@ -70,32 +106,28 @@
         "crouch": 0,
         "steps": [12292, 12290, 12292, 12290, 8768]
       },
-      "7": {
-        "window": 40,
-        "near": 18001,
-        "far": 18001,
+      "19": {
+        "window": 13,
         "air": 0,
-        "crouch": 18001,
-        "steps": [12288, 12292, 12288, 12294, 8320]
-      },
-      "8": {
-        "window": 40,
-        "near": 18020,
-        "far": 18020,
-        "air": 0,
-        "crouch": 18020,
-        "steps": [12288, 12292, 12288, 12294, 8208]
+        "near": 11,
+        "far": 11,
+        "crouch": 0,
+        "steps": [12290, 12289, 8194]
       }
     },
     "names": {
       "1": "FIVE-POINT COMET",
       "2": "FIVE TIMES FASTER",
-      "3": "PIN 5",
-      "16": "---cpu---",
+      "3": "SB",
       "4": "COMET RISE",
       "6": "RED WAKE",
-      "7": "CATCH UP",
-      "8": "ONE to FIVE!"
+      "7": "FIVEFOLD REBIRTH",
+      "8": "PIN 5",
+      "9": "ONE to FIVE!",
+      "10": "CATCH UP",
+      "13": "SKY CLEAVER",
+      "16": "---cpu---",
+      "19": "Dash F"
     }
   },
   "moves": "moves.json",
@@ -104,7 +136,9 @@
     "18020": 31,
     "18070": 41,
     "18080": 41,
-    "18090": 42
+    "18090": 42,
+    "18110": 24,
+    "18120": 41
   },
   "wake": {
     "most": 4,
@@ -114,7 +148,7 @@
     "spacing": 4,
     "fade": 60,
     "tint": { "mode": 1, "r": 8, "g": -16, "b": -12, "fade": 0 },
-    "box": { "x": 10, "y": -60, "w": 40, "h": 52, "kind": 4 },
+    "box": { "x": 10, "y": -80, "w": 60, "h": 72, "kind": 4 },
     "dash": 18010,
     "streak": 18011,
     "faster": { "scale": 1.5, "scripts": [2, 3, 11, 327] },
@@ -182,6 +216,38 @@
   },
   "stateSwap": "faster",
   "patch": [
+    {
+      "script": "52",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "52+4",
+      "add": { "t": 0, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "52+8",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "65",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "51", "op": "test", "t": 50, "drop": true },
+    { "script": "51", "add": { "t": 92, "op": "variable", "index": 2 } },
+    {
+      "script": "51",
+      "add": { "t": 92, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "52+11", "add": { "t": 92, "op": "variable", "index": 2 } },
+    {
+      "script": "52+11",
+      "add": { "t": 92, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "52+16", "add": { "t": 42, "op": "variable", "index": 2 } },
+    {
+      "script": "52+16",
+      "add": { "t": 42, "op": "life", "target": 18130, "below": false }
+    },
     { "script": "86", "op": "test", "action": 88, "drop": true },
     { "script": "87", "op": "test", "action": 88, "drop": true },
     {
@@ -302,6 +368,12 @@
     { "script": "327", "add": { "op": "wake", "gap": true, "t": 0 } },
     { "script": "11", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
     { "script": "327", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
+    { "script": "227", "variants": true, "op": "color", "set": { "fade": 16 } },
+    { "script": "227", "variants": true, "op": "trail", "set": { "fade": 31 } },
+    { "script": "228", "variants": true, "op": "color", "set": { "fade": 25 } },
+    { "script": "228", "variants": true, "op": "trail", "set": { "fade": 31 } },
+    { "script": "230", "variants": true, "op": "color", "set": { "fade": 23 } },
+    { "script": "230", "variants": true, "op": "trail", "set": { "fade": 31 } },
     {
       "script": "227",
       "variants": true,
@@ -309,53 +381,193 @@
       "vx": 1200,
       "set": { "vx": 1380 }
     },
-    { "script": "211", "op": "window", "set": { "mode": 1 } },
     {
-      "script": "211",
-      "add": {
-        "op": "box",
-        "slot": 0,
-        "x": 0,
-        "y": 30000,
-        "w": 1,
-        "h": 1,
-        "kind": 1,
-        "damage": 0,
-        "t": 0
-      }
+      "script": "213",
+      "variants": true,
+      "op": "box",
+      "damage": 20,
+      "set": { "damage": 15 }
+    },
+    {
+      "script": "227",
+      "variants": true,
+      "op": "box",
+      "damage": 25,
+      "set": { "damage": 20 }
     },
     {
       "script": "230",
       "variants": true,
       "op": "box",
       "damage": 25,
-      "set": { "damage": 14 }
+      "set": { "damage": 20 }
+    },
+    {
+      "script": "230",
+      "variants": true,
+      "op": "motion",
+      "vx": 900,
+      "set": { "vx": 1520, "vy": -850 }
+    },
+    {
+      "script": "212",
+      "variants": true,
+      "op": "motion",
+      "vx": 300,
+      "set": { "vx": 425 }
+    },
+    {
+      "script": "212",
+      "variants": true,
+      "op": "responses",
+      "set": { "ids": [39, 39, 40, 34, 35, 40] }
+    },
+    {
+      "script": "213",
+      "variants": true,
+      "op": "responses",
+      "set": { "ids": [39, 39, 40, 34, 35, 40] }
+    },
+    {
+      "script": "227",
+      "variants": true,
+      "op": "responses",
+      "set": { "ids": [39, 39, 40, 34, 35, 40] }
     },
     {
       "script": "230",
       "variants": true,
       "op": "responses",
-      "set": { "ids": [1, 1, 1, 22, 23, 24] }
+      "set": { "ids": [39, 39, 40, 34, 35, 40] }
     },
+    { "script": "238", "op": "stock", "set": { "min": 1, "add": -2 } },
     {
-      "script": "230",
+      "script": "238",
       "add": {
-        "op": "handler",
-        "slot": 2,
-        "action": 18012,
-        "offset": 0,
-        "t": 0
+        "t": 45,
+        "op": "spawn",
+        "flags": 4,
+        "action": 239,
+        "x": 57,
+        "y": -119
       }
     },
     {
-      "script": "230",
+      "script": "238",
       "add": {
-        "op": "handler",
-        "slot": 3,
-        "action": 18012,
-        "offset": 0,
-        "t": 0
+        "t": 64,
+        "op": "spawn",
+        "flags": 4,
+        "action": 239,
+        "x": 57,
+        "y": -119
       }
+    },
+    {
+      "script": "238",
+      "add": {
+        "t": 83,
+        "op": "spawn",
+        "flags": 4,
+        "action": 239,
+        "x": 57,
+        "y": -119
+      }
+    },
+    {
+      "script": "238",
+      "add": {
+        "t": 102,
+        "op": "spawn",
+        "flags": 4,
+        "action": 239,
+        "x": 57,
+        "y": -119
+      }
+    },
+    {
+      "script": "240",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "240",
+      "variants": true,
+      "op": "box",
+      "damage": 20,
+      "set": { "damage": 6 }
+    },
+    {
+      "script": "241",
+      "variants": true,
+      "op": "spawn",
+      "action": 324,
+      "set": { "flags": 6, "z": 70 }
+    },
+    {
+      "script": "242",
+      "variants": true,
+      "op": "spawn",
+      "action": 324,
+      "set": { "flags": 6, "z": 70 }
+    },
+    {
+      "script": "241",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "243",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "244",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "244",
+      "variants": true,
+      "op": "box",
+      "damage": 5,
+      "set": { "damage": 2 }
+    },
+    {
+      "script": "245",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "245",
+      "variants": true,
+      "op": "box",
+      "damage": 5,
+      "set": { "damage": 2 }
+    },
+    {
+      "script": "246",
+      "variants": true,
+      "op": "box",
+      "damage": 10,
+      "set": { "damage": 3 }
+    },
+    {
+      "script": "246",
+      "variants": true,
+      "op": "box",
+      "damage": 20,
+      "set": { "damage": 6 }
     }
   ],
   "cues": [
@@ -391,69 +603,120 @@
       "gain": 0.54,
       "voice": true,
       "at": { "94": 52, "clip:win": 0 }
-    }
+    },
+    { "clip": "commander-descent.wav", "gain": 0.57, "at": { "18130": 0 } },
+    { "clip": "commander-landing.wav", "gain": 0.68, "at": { "18130": 60 } },
+    { "clip": "commander-star.wav", "gain": 0.26, "at": { "18130": 68 } },
+    { "clip": "commander-axe.wav", "gain": 0.42, "at": { "18130": 139 } }
   ],
   "cpu": [
     {
       "flags": 0,
-      "probability": 30,
-      "min": 60,
-      "max": 220,
+      "probability": 38,
+      "min": 280,
+      "max": 1400,
+      "steps": [{ "direction": 0, "command": 17, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 88,
+      "min": 0,
+      "max": 295,
+      "steps": [{ "direction": 0, "command": 6, "duration": 8 }]
+    },
+    {
+      "flags": 0,
+      "probability": 48,
+      "min": 0,
+      "max": 185,
       "steps": [
-        { "direction": 0, "command": 8, "duration": 1 },
-        { "direction": 0, "command": 15, "duration": 20 },
-        { "direction": 0, "command": 15, "duration": 20 },
-        { "direction": 0, "command": 15, "duration": 20 },
-        { "direction": 0, "command": 15, "duration": 20 }
+        { "direction": 0, "command": 9, "duration": 7 },
+        {
+          "direction": 0,
+          "command": 15,
+          "duration": 84,
+          "during": [
+            18020, 18021, 18030, 18031, 18040, 18041, 18050, 18051, 18052
+          ]
+        }
       ]
     },
     {
       "flags": 0,
-      "probability": 8,
-      "min": 200,
+      "probability": 25,
+      "min": 220,
       "max": 1400,
       "needs": "untimed",
-      "steps": [{ "direction": 0, "command": 2, "duration": 1 }]
+      "steps": [{ "direction": 0, "command": 2, "duration": 12 }]
     },
     {
       "flags": 0,
-      "probability": 10,
-      "min": 40,
-      "max": 180,
-      "steps": [{ "direction": 0, "command": 3, "duration": 1 }]
-    },
-    {
-      "flags": 0,
-      "probability": 8,
+      "probability": 40,
       "min": 0,
-      "max": 300,
-      "steps": [{ "direction": 0, "command": 16, "duration": 1 }]
+      "max": 176,
+      "steps": [{ "direction": 0, "command": 8, "duration": 12 }]
+    },
+    {
+      "flags": 0,
+      "probability": 42,
+      "min": 0,
+      "max": 285,
+      "steps": [{ "direction": 0, "command": 16, "duration": 14 }]
     },
     {
       "flags": 2,
-      "probability": 5,
-      "min": 60,
-      "max": 180,
-      "steps": [{ "direction": 0, "command": 16, "duration": 1 }]
+      "probability": 45,
+      "min": 0,
+      "max": 240,
+      "steps": [{ "command": 4, "duration": 8, "direction": 0 }]
+    },
+    {
+      "flags": 2,
+      "probability": 8,
+      "min": 65,
+      "max": 210,
+      "steps": [{ "direction": 0, "command": 16, "duration": 8 }]
     },
     {
       "flags": 0,
+      "probability": 98,
+      "min": 0,
+      "max": 1400,
+      "needs": "wake",
+      "steps": [{ "direction": 0, "command": 10, "duration": 10 }]
+    },
+    {
+      "flags": 2,
       "probability": 60,
       "min": 0,
       "max": 1400,
       "needs": "wake",
-      "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
+      "steps": [{ "direction": 0, "command": 10, "duration": 10 }]
+    },
+    {
+      "flags": 0,
+      "probability": 29,
+      "min": 240,
+      "max": 630,
+      "steps": [{ "direction": 0, "command": 3, "duration": 8 }]
     },
     {
       "flags": 2,
-      "probability": 20,
+      "probability": 34,
+      "min": 0,
+      "max": 158,
+      "steps": [{ "direction": 0, "command": 13, "duration": 8 }]
+    },
+    {
+      "flags": 0,
+      "probability": 85,
       "min": 0,
       "max": 1400,
-      "needs": "wake",
-      "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
+      "needs": "rebirth",
+      "steps": [{ "direction": 0, "command": 7, "duration": 8 }]
     }
   ],
-  "cpuStocks": { "1": 3, "2": 1, "3": 1, "16": 3 },
+  "cpuStocks": { "1": 3, "2": 1, "3": 2, "16": 3, "8": 1, "7": 1 },
   "cutInputs": [],
   "images": {},
   "ui": {

@@ -619,6 +619,69 @@ describe('exporter fingerprint', () => {
     expect(refused.shared).toContain('share a `player` number');
   });
 
+  it('rejects malformed hitImpact sequences and voice pairs before export', () => {
+    const out = JSON.parse(
+      python(`
+import json, sys
+sys.path.insert(0, "scripts")
+import authored
+def check(**changes):
+    impact = dict(chain=[[[7010, 1]]], heavy=[[7011, 2]], flinches=["a.wav", "b.wav"])
+    impact.update(changes)
+    try:
+        authored.check_hit_impact("NEWBIE", impact, {7010, 7011})
+    except SystemExit as error:
+        return str(error)
+print(json.dumps([
+    check(), check(chain=[]), check(chain=[[]]), check(heavy=[]),
+    check(heavy=[[7011]]), check(heavy=[[7012, 1]]),
+    check(chain=[[[7010, 0]]]), check(heavy=[[7011, -1]]),
+    check(heavy=[[7011, True]]), check(heavy=[[7011, 1.5]]),
+    check(flinches=["a.wav"]), check(flinches=["a.wav", "b.wav", "c.wav"]),
+    check(flinches=["a.wav", None]),
+]))
+`),
+    );
+    expect(out[0]).toBeNull();
+    for (const error of out.slice(1))
+      expect(error).toContain("NEWBIE's hitImpact");
+  });
+
+  it('refuses an authored stats.scale outside 1 to 100', () => {
+    // authored.check_stats: standard library only, so this runs on CI too.
+    const out = JSON.parse(
+      python(
+        [
+          'import json, sys',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          'def call(stats):',
+          '    try:',
+          '        authored.check_stats("NEWBIE", dict(stats=stats))',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          'cases = dict(missing={}, low=dict(scale=1), high=dict(scale=100), zero=dict(scale=0),',
+          '             negative=dict(scale=-1), over=dict(scale=101), boolean=dict(scale=True),',
+          '             decimal=dict(scale=55.5), text=dict(scale="55"), nullValue=dict(scale=None))',
+          'print(json.dumps({k: call(v) for k, v in cases.items()}))',
+        ].join('\n'),
+      ),
+    );
+    expect(out.missing).toBeNull();
+    expect(out.low).toBeNull();
+    expect(out.high).toBeNull();
+    for (const key of [
+      'zero',
+      'negative',
+      'over',
+      'boolean',
+      'decimal',
+      'text',
+      'nullValue',
+    ])
+      expect(out[key], key).toContain("NEWBIE's stats.scale is ");
+  });
+
   it("builds an authored fighter's story from its route's scenario, and refuses a spec that cannot", () => {
     // authored.story_scenario (HPA-1072, art/shuwa/README.md's `story`): the
     // standard library only, so this runs on CI too. The route is a
@@ -1151,14 +1214,32 @@ describe('exporter fingerprint', () => {
 // order after the 18 originals.
 const authoredStages = JSON.parse(
   readFileSync('art/stages/game/stages.json', 'utf8'),
-) as Record<string, { name: string; music: string }>;
+) as Record<string, { name: string; cueSource: string }>;
+
+// Run the standalone exporter against the generated originals in a scratch
+// directory. It needs only the game art and stage records available in CI.
+const stageExport = (test: string) =>
+  python(`
+import json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, "scripts")
+import authored_stages as stages
+records = json.loads(Path("src/game/generated/stages.json").read_text(encoding="utf8"))
+specs = json.loads((stages.FOLDER / "stages.json").read_text(encoding="utf8"))
+originals = {s["cueSource"]: records[s["cueSource"]] for s in specs.values()}
+for stage in originals.values():
+    stage["scroll"] = {int(k): v for k, v in stage["scroll"].items()}
+with tempfile.TemporaryDirectory() as tmp:
+    stages.PUBLIC = Path(tmp)
+${test}
+`);
 
 // The stage catalog (generated stage-catalog.json, src/game/stages.ts): the
 // pinned 18-stage order with the authored stages after it, each stage's name
 // and width, and the thumbnail derived from its lowest-indexed exported
 // frame.
 describe('stage catalog', () => {
-  it('pins the 18 stages in export order, then the four authored ones', () => {
+  it('pins the 18 stages in export order, then the authored ones', () => {
     expect(STAGE_ORDER).toEqual([
       'court',
       'train',
@@ -1182,6 +1263,10 @@ describe('stage catalog', () => {
       'beach',
       'deck',
       'rift',
+      'hanami',
+      'lasttrain',
+      'orrery',
+      'thunderbell',
     ]);
     expect(STAGE_ORDER.slice(18)).toEqual(Object.keys(authoredStages));
   });
@@ -1194,16 +1279,16 @@ describe('stage catalog', () => {
   });
 
   it('takes an authored stage’s name from stages.json and its width from its picture', () => {
-    const widths = { skybridge: 1280, beach: 1280, deck: 1920, rift: 1280 };
     for (const [stage, spec] of Object.entries(authoredStages)) {
-      const key = stage as keyof typeof widths;
+      const key = stage as keyof typeof STAGES;
+      const width = key === 'deck' ? 1920 : 1280;
       expect(STAGE_CATALOG[key].name, stage).toBe(spec.name);
       expect(STAGES[key].name, stage).toBe(spec.name);
-      expect(STAGE_CATALOG[key].width, stage).toBe(widths[key]);
+      expect(STAGE_CATALOG[key].width, stage).toBe(width);
       expect(STAGES[key].images, stage).toEqual([
         {
           index: 0,
-          width: widths[key],
+          width,
           height: 960,
           filename: `stages/${stage}/0.png`,
           own: true,
@@ -1212,10 +1297,10 @@ describe('stage catalog', () => {
     }
   });
 
-  it('shows an authored stage’s picture held at its top left, scrolled with the floor, and plays its music stage’s track', () => {
+  it('shows an authored stage’s picture held at its top left, scrolled with the floor, and loops its own theme', () => {
     for (const [stage, spec] of Object.entries(authoredStages)) {
       const record = STAGES[stage as keyof typeof STAGES];
-      const donor = STAGES[spec.music as keyof typeof STAGES];
+      const donor = STAGES[spec.cueSource as keyof typeof STAGES];
       const [picture, ...music] = record.objects;
       expect(picture!.z, stage).toBe(0xc);
       const scroll = record.scroll as Record<string, number[]>;
@@ -1226,7 +1311,7 @@ describe('stage catalog', () => {
         events: [],
         frames: [{ image: 0, dx: 0, dy: 0, duration: 0 }],
       });
-      // The music stage's objects that only cue its track, as they are.
+      // Keep the source’s playback timing and replace only the audio.
       expect(music.length, stage).toBeGreaterThan(0);
       const donorScripts = donor.scripts as Record<string, unknown>;
       const donorScroll = donor.scroll as Record<string, number[]>;
@@ -1239,10 +1324,48 @@ describe('stage catalog', () => {
       for (const [key, script] of Object.entries(scripts))
         if (key !== String(picture!.action))
           expect(script, `${stage} ${key}`).toEqual(donorScripts[key]);
-      expect(record.sounds, stage).toEqual(
-        donor.sounds.filter((sound) => sound.loop),
-      );
+      const filename = `sounds/${stage}.mp3`;
+      expect(record.sounds, stage).toEqual([
+        {
+          index: donor.sounds.find((sound) => sound.loop)!.index,
+          loop: true,
+          filename,
+        },
+      ]);
+      expect(manifest.files, stage).toContain(filename);
     }
+  });
+
+  it('rejects a copied music script that cues a jingle alongside the loop', () => {
+    expect(
+      stageExport(`
+    source = next(iter(originals.values()))
+    source["sounds"].append(dict(index=99, loop=False))
+    _, keys = stages.music_objects(source)
+    source["scripts"][min(keys)]["events"].append(dict(op="sound", index=99))
+    try:
+        stages.export(originals)
+    except SystemExit as error:
+        print(error)
+`),
+    ).toContain('must cue exactly one playable sound and it must loop');
+  });
+
+  it('removes retired stage themes and keeps the current themes and WAVs', () => {
+    const files = stageExport(`
+    sounds = stages.PUBLIC / "sounds"
+    sounds.mkdir()
+    (sounds / "retired.mp3").touch()
+    (sounds / "sakura-1.wav").touch()
+    stages.export(originals)
+    print(" ".join(sorted(path.name for path in sounds.iterdir())))
+`);
+    expect(files.split(' ')).toEqual(
+      [
+        'sakura-1.wav',
+        ...Object.keys(authoredStages).map((key) => `${key}.mp3`),
+      ].sort(),
+    );
   });
 
   it('derives each thumbnail from the lowest-indexed exported frame (streetnight 4, the rest 0)', () => {
@@ -1377,6 +1500,7 @@ interface Spec {
   images: Record<string, string>;
   scriptImages?: Record<string, Record<string, string>>;
   clipImages?: Record<string, Record<string, string>>;
+  placedFirst?: string[];
   results?: Record<string, [number, number][]>;
   blockImpact?: Record<string, number>;
   fx?: number[];
@@ -1401,7 +1525,7 @@ interface Spec {
   };
   grafts?: { base: number; images: Record<string, string> }[];
   swaps?: Record<string, Record<string, string>>;
-  stats?: { life: number; stocks: number; chip: number };
+  stats?: { life: number; stocks: number; chip: number; scale?: number };
   game?: { keys?: [string, number][]; stage?: string };
   guardWalk?: {
     key: string;
@@ -2182,6 +2306,7 @@ describe("DELTA's authored export", () => {
     life: number;
     stocks: number;
     chip: number;
+    scale: number;
     guardWalk?: Record<string, unknown>;
     memory?: Record<string, unknown>;
     soundVolumes?: Record<string, number>;
@@ -2212,11 +2337,14 @@ describe("DELTA's authored export", () => {
     ).toBe('spacenight');
   });
 
-  it('takes his life, stocks and guard chip from the spec: 500, five and 40', () => {
-    expect(spec.stats).toEqual({ life: 500, stocks: 5, chip: 40 });
-    expect([exported.life, exported.stocks, exported.chip]).toEqual([
-      500, 5, 40,
-    ]);
+  it('takes his life, stocks, guard chip and desperation share from the spec: 550, five, 40 and 25%', () => {
+    expect(spec.stats).toEqual({ life: 550, stocks: 5, chip: 40, scale: 25 });
+    expect([
+      exported.life,
+      exported.stocks,
+      exported.chip,
+      exported.scale,
+    ]).toEqual([550, 5, 40, 25]);
   });
 
   // His own scripts replace RYUKO's under the same key, or sit under a key her
@@ -2250,22 +2378,22 @@ describe("DELTA's authored export", () => {
         17053, 17054, 17055, 17056,
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
         // and the swipe after it (HPA-1009).
-        17060, 17061, 17062, 17063,
+        17060, 17061, 17062, 17063, 17064, 17065,
         // The lance's own effects: the arcs, the join's spark and the streaks.
         17070, 17071, 17072, 17073, 17074, 17075, 17076,
         // The entrance walk and its non-attacking projection.
         17080, 17081,
         // His supers (HPA-1010): VOLTEKKA and its three beam objects,
-        // its charge, FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
+        // FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
         // after a hit, the skid after a guard and the trail.
-        17110, 17111, 17112, 17113, 17114, 17120, 17121, 17130, 17140, 17141,
-        17142, 17143,
+        17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141, 17142,
+        17143,
         // His crack at 30% life and BLASTER (HPA-1010): the crack, the ring
         // closing and the burst going out, the burst pose it reaches someone
         // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.
         17150, 17151, 17152, 17153, 17154, 17155, 17160, 17161, 17162,
         // His ECHO (HPA-1010) and its ring.
-        17170, 17171,
+        17170, 17171, 17180, 17181,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -2661,6 +2789,8 @@ describe("DELTA's authored export", () => {
       spark: 17061,
       slash: 17062,
       swipe: 17063,
+      parry: { stance: 17064, ticks: 24, strike: 17065 },
+      stockParry: { stance: 17180, ticks: 60, strike: 17181 },
       // Clips of his own (HPA-1011), which the export numbers as it numbers
       // the cues' (the numbers are checked in deltaSounds.test.ts).
       chime: 'shard-learned.wav',
@@ -2671,7 +2801,7 @@ describe("DELTA's authored export", () => {
       // His full recall and its payback (HPA-1010).
       recall: {
         ticks: 500,
-        above: 150,
+        above: 165,
         payback: 17140,
         flash: 40,
         bonus: 25,
@@ -2702,9 +2832,9 @@ describe("DELTA's authored export", () => {
     for (const key of ['riposte', 'spark', 'slash', 'swipe'] as const)
       expect(own.scripts[`${spec.memory![key]}`], key).toBeDefined();
     // The riposte's first box is how far it reaches (150 ahead: 75 + 75 wide),
-    // 35 damage, kind 0x43: no guard (0x40), chip and a hit that knocks down.
+    // 45 damage, kind 0x43 for no guard (0x40), chip and a hit that knocks down.
     const box = own.scripts['17060'].events.find((e) => e.op === 'box')!;
-    expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 35 });
+    expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 45 });
     // The spark and the slash are his own objects, like the armour's flash;
     // the swipe is a move of his, on his armoured drawings `cut-1` and `cut-2`,
     // that the rule plays: it spawns nothing, since the rule spawns the slash.
@@ -2864,6 +2994,9 @@ describe("DELTA's authored export", () => {
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
+            'def clear_parry(mv): mv["17065"]["events"] = [{"t": 0, "op": "box"}]',
+            'def parry_empty(m): m["parry"]["ticks"] = 0',
+            'def parry_late(m): m["parry"]["strike"] = m["riposte"]',
             'def r_lacks(m): del m["recall"]["bonus"]',
             'def r_zero(m): m["recall"]["ticks"] = 0',
             'def r_extra(m): m["recall"]["speed"] = 2',
@@ -2871,7 +3004,7 @@ describe("DELTA's authored export", () => {
             'def r_swap(m): m["recall"]["swap"] = "no-such-swap"',
             'def r_glow(m): m["recall"]["glow"] = dict(mode=0, r=10)',
             'def r_none(m): del m["recall"]',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), parry_clear=run(change_moves=clear_parry), parry_empty=run(parry_empty), parry_late=run(parry_late), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -2895,6 +3028,9 @@ describe("DELTA's authored export", () => {
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");
       expect(refused.box).toContain('has no box');
+      expect(refused.parry_clear).toContain('immediate hit box');
+      expect(refused.parry_empty).toContain('positive integers');
+      expect(refused.parry_late).toContain('immediate hit box');
       // The full recall (HPA-1010) is optional, and checked when there.
       expect(refused.r_none).toBe('exported');
       expect(refused.r_lacks).toContain("recall lacks ['bonus']");
@@ -3393,9 +3529,27 @@ describe("TOPPA's authored export", () => {
     expect(unplaced).toEqual([199, 136]);
   });
 
+  it('centres air hits, sweeps and knockouts on the same launch anchor', () => {
+    for (const clip of [
+      'airHit',
+      'airHitHeavy',
+      'sweep',
+      'launchAway',
+      'ko',
+      'koAgain',
+    ]) {
+      expect(toppa.clips[clip][0], clip).toMatchObject({ image: 202, dx: 7 });
+    }
+    expect(toppa.clips.sweep.slice(0, 3)).toMatchObject([
+      { dx: 7 },
+      { dx: -3 },
+      { dx: 7 },
+    ]);
+  });
+
   // Her sprites anchor on her soles, but his air and flight images hover above
   // his position point (the dy of the image's first placement, as the
-  // exporter takes it: his scripts, his clips, then his idle program), so a
+  // exporter takes it: placedFirst, scripts, clips, then idle), so a
   // drawing standing in for one takes its sprite's anchor moved down by that
   // hover, and lands where his image stood (game_art.py). One anchor serves
   // all of a drawing's images, so images that hover alike share a drawing and
@@ -3408,6 +3562,7 @@ describe("TOPPA's authored export", () => {
     const first = (image: number, dy: number) =>
       hover.has(image) || hover.set(image, dy);
     for (const frames of [
+      ...(spec.placedFirst ?? []).map((key) => donor.scripts[key].frames),
       ...Object.values(donor.scripts).map((script) => script.frames),
       ...Object.values(donor.clips),
     ])
@@ -3416,10 +3571,13 @@ describe("TOPPA's authored export", () => {
     for (const r of donor.idle.records)
       if (r[0] === 0x0c)
         first((r[3] | (r[4] << 8)) & 8191, ((r[7] | (r[8] << 8)) << 16) >> 16);
-    // The images each drawing stands in for, with the clips' (`clipImages`).
+    // Include substitutions in scripts and clips, such as the En300 grab.
     const stands = new Map<string, number[]>();
     for (const [image, name] of [
       ...Object.entries(spec.images),
+      ...Object.values(spec.scriptImages ?? {}).flatMap((images) =>
+        Object.entries(images),
+      ),
       ...Object.values(spec.clipImages ?? {}).flatMap((images) =>
         Object.entries(images),
       ),
@@ -3461,9 +3619,20 @@ describe("TOPPA's authored export", () => {
       );
     // The launch poses 202 and 203 and the flights 205 and 206 hover apart.
     expect([202, 203, 205, 206].map((image) => hover.get(image))).toEqual([
-      -35, -20, -35, -8,
+      0, -20, -35, -8,
     ]);
     expect(stands.get('air-hit')).toEqual([202]);
+    expect(stands.get('en300-held')).toEqual([202, 202]);
+    for (const script of ['105', '107']) {
+      const held = toppa.scripts[script].frames.filter(
+        (f) => f.image === 10202,
+      );
+      expect(held).toMatchObject([
+        { dx: 7, dy: 0 },
+        { dx: 7, dy: 0 },
+      ]);
+    }
+    expect(sprites.hit.anchor[1]).toBe(sprites.hit.size[1]);
     expect(stands.get('air-hit-up')).toEqual([203]);
     expect(stands.get('fly')).toEqual([205]);
     expect(stands.get('fly-low')).toEqual([206]);
@@ -3484,7 +3653,7 @@ describe("TOPPA's authored export", () => {
   });
 
   // HPA-1267, part 1 (the holes): BORE and MOLE RUN are entries 7 and 8 of her
-  // table, MOLE RUN also on F (the key SHUWA's BARRIER takes), both skills
+  // table, MOLE RUN also on F (the key SHUWA's ULTRA CATCH takes), both skills
   // (level 31), and each press the donor's entries of those numbers had.
   it('puts BORE (↓↓G) and MOLE RUN (↓↓H) in entries 7 and 8, MOLE RUN on F too', () => {
     const entries = toppa.commands.entries as unknown as Record<
@@ -5141,6 +5310,7 @@ describe("5-TIMES's authored export", () => {
     life: number;
     stocks: number;
     chip: number;
+    scale: number;
     resultScripts: Record<string, string>;
     scripts: Record<
       string,
@@ -5150,8 +5320,10 @@ describe("5-TIMES's authored export", () => {
   const data = own as Data;
   const donor = times as Data;
 
-  it('has 550 life, five stocks and 30% chip', () => {
-    expect([data.life, data.stocks, data.chip]).toEqual([550, 5, 30]);
+  it('has 400 life, five stocks, 30% chip and a 70% desperation cut', () => {
+    expect([data.life, data.stocks, data.chip, data.scale]).toEqual([
+      400, 5, 30, 30,
+    ]);
   });
 
   it('leaves a wake at a run, a back dash and the high jump, and calls it with CATCH UP', () => {
@@ -5164,15 +5336,15 @@ describe("5-TIMES's authored export", () => {
       ['327', true, 0],
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap, t }]);
-    expect(events('18001', 'rally')).toMatchObject([{ damage: 18, t: 12 }]);
-    // Its two sounds take numbers of the fighter's own.
+    expect(events('18001', 'rally')).toMatchObject([{ damage: 50, t: 8 }]);
+    // The four entrance clips precede the two wake effects.
     expect((data as { wake?: unknown }).wake).toEqual({
       ...spec.wake,
-      sounds: { leave: 20000, return: 20001 },
+      sounds: { leave: 20004, return: 20005 },
     });
   });
 
-  it("changes only the scripts its patches, its opening and its life call for, and keeps 3-TIMES's rolling win", () => {
+  it("changes only the patched scripts and opening, and keeps 3-TIMES's life marks and rolling win", () => {
     const changed = Object.keys(donor.scripts).filter(
       (k) =>
         JSON.stringify(data.scripts[k]) !== JSON.stringify(donor.scripts[k]),
@@ -5187,31 +5359,51 @@ describe("5-TIMES's authored export", () => {
         // run and the CPU's dash are above and below).
         '6',
         '12',
-        // The opening charge (`opening`), and the life marks of the reactions
-        // that test them, moved to 550 life.
+        // The opening charge. Both fighters have 400 life, so the reaction
+        // scripts that check the life marks stay the same.
         '71',
-        '77',
-        '78',
-        '79',
-        '82',
-        '83',
-        '84',
+        // The Commander replaces the guest entrance in every opening.
+        '51',
+        '52+11',
+        '52+16',
+        '53',
         // The VS card: no strangers, and one for the 2P too.
         ...['50', '50+8', '50+10', '50+12', '86', '86+4', '87', '87+4'],
         // His cues' round-start and victory lines, at their own gain.
         ...['44', '45+5', '46', '46+7', '46+9', '46+11'],
         ...['49', '49+4', '49+7', '52', '52+4', '52+8', '64', '65', '94'],
-        // The grenade's cancels.
-        '211',
+        // Five axe swings, SB's lighter grenades and their flashes (241–242).
+        '208',
+        '238',
+        ...Object.keys(donor.scripts).filter((key) =>
+          /^24[0-6](?:\+|$)/.test(key),
+        ),
+        // Grenade release, flight and detonation, and FIRE's cast.
+        ...[
+          '211',
+          '212',
+          '212+10',
+          '212+17',
+          '212+24',
+          '212+31',
+          '213',
+          '213+7',
+        ],
+        '226',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
-        // crescent COMET RISE casts, in every timeline of it with a box.
+        // crescent COMET RISE casts, including its fading tail.
         '221',
         '233',
         '230',
-        ...[8, 14, 20].map((o) => `230+${o}`),
+        ...[8, 14, 20, 27].map((o) => `230+${o}`),
+        // NO SUPER holds the final pose longer after a failed cancel.
+        '235',
         // FIRE's crescent, in every timeline of it that moves.
         '227',
         ...[16, 24, 32, 40, 48, 56, 65, 73, 81, 89, 97].map((o) => `227+${o}`),
+        // FIRE's dimmed hit and guard flashes.
+        '228',
+        '228+2',
         '327',
       ].sort(),
     );
@@ -5229,18 +5421,20 @@ describe("5-TIMES's authored export", () => {
         }
       ).commands.entries;
     const mine = entries(data);
-    // Entries 4 (SHORYU) and 6 (DASH P) keep their inputs; CATCH UP and the
-    // chain are 7 and 8, on his quarter back. His supers (HPA-1081) take the
-    // donor's: Rambu's, SB's and MESATSU's two.
+    // Both double motions precede their single-motion counterparts.
     for (const [entry, name, near] of [
       [1, 'FIVE-POINT COMET', 18090],
       [2, 'FIVE TIMES FASTER', 18070],
-      [3, 'PIN 5', 18080],
+      [3, 'SB', 238],
       [16, '---cpu---', 18090],
       [4, 'COMET RISE', 233],
       [6, 'RED WAKE', 221],
-      [7, 'CATCH UP', 18001],
-      [8, 'ONE to FIVE!', 18020],
+      [7, 'FIVEFOLD REBIRTH', 18120],
+      [10, 'CATCH UP', 18001],
+      [19, 'Dash F', 11],
+      [8, 'PIN 5', 18080],
+      [9, 'ONE to FIVE!', 18020],
+      [13, 'SKY CLEAVER', 18110],
     ] as const)
       expect(mine[entry - 1]).toMatchObject({ name, near });
     expect(mine[3].steps).toEqual(entries(donor)[3].steps);
@@ -5248,22 +5442,22 @@ describe("5-TIMES's authored export", () => {
 
     const events = (key: string, op: string) =>
       data.scripts[key].events.filter((e) => e.op === op);
-    // COMET RISE's one crescent, which its hit or its guard sends into its
-    // second strike.
-    expect(events('233', 'spawn').map((e) => e.action)).toEqual([313, 230]);
-    expect(events('230', 'handler').map((e) => [e.slot, e.action])).toEqual([
-      [2, 18012],
-      [3, 18012],
+    // The last of the five rising crescents launches.
+    expect(events('233', 'spawn').map((e) => e.action)).toEqual([
+      313, 230, 230, 230, 230, 18012,
     ]);
-    // Each blow: RED WAKE, COMET RISE's two, then ONE to FOUR.
     for (const [key, damage] of [
-      ['221', 24],
-      ['230', 14],
-      ['18012', 18],
-      ['18020', 10],
-      ['18030', 10],
-      ['18040', 10],
-      ['18050', 12],
+      ['208', 15],
+      ['212', 15],
+      ['213', 15],
+      ['227', 20],
+      ['221', 50],
+      ['230', 20],
+      ['18012', 20],
+      ['18020', 16],
+      ['18030', 16],
+      ['18040', 16],
+      ['18050', 22],
     ] as const)
       expect(
         [...new Set(events(key, 'box').map((e) => e.damage))].filter(Boolean),
@@ -5278,7 +5472,7 @@ describe("5-TIMES's authored export", () => {
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap: false, t }]);
     expect(events('18060', 'rally')).toMatchObject([
-      { damage: 14, last: [17, 17, 18, 25, 26, 27], t: 2 },
+      { damage: 24, last: [17, 17, 18, 25, 26, 27], t: 2 },
     ]);
     // FOUR's comes of the leap's top, not of a tick of the script.
     expect(events('18050', 'wake')).toEqual([]);
@@ -5441,7 +5635,7 @@ describe("5-TIMES's authored export", () => {
     () => {
       const theirs = new Map(times.images.map((i) => [i.index, i]));
       let accented = 0;
-      let kept = 0;
+      const kept: number[] = [];
       for (const image of own.images) {
         if (!image.filename.startsWith('fivetimes/')) continue;
         const source = theirs.get(image.index);
@@ -5451,7 +5645,7 @@ describe("5-TIMES's authored export", () => {
           expect(read(image.filename), image.filename).toEqual(
             read(source.filename),
           );
-          kept++;
+          kept.push(image.index);
           continue;
         }
         const [a, b] = [source, image].map((i) => decodePng(read(i.filename)));
@@ -5461,9 +5655,10 @@ describe("5-TIMES's authored export", () => {
             throw new Error(`${image.filename}'s silhouette differs at ${at}`);
         accented++;
       }
-      // Most of the pictures 3-TIMES draws in palettes of their own are the
-      // cameos of its supers, which his leave unshown (HPA-1081).
-      expect([accented > 40, kept >= 6]).toEqual([true, true]);
+      // The opening still references 264 during its hidden setup.
+      // The five guest portraits from the old entrance are unreachable.
+      expect(accented).toBe(43);
+      expect(kept).toEqual([264]);
     },
   );
 
@@ -5630,14 +5825,17 @@ describe("SAIBA's authored export", () => {
       number
     >[];
 
-  it('takes her life, stocks and guard chip from the spec: 520, five and 30', () => {
+  it('takes her life, stocks, guard chip and desperation share from the spec: 520, five, 30 and 55', () => {
     const data = own as Export & {
       life: number;
       stocks: number;
       chip: number;
+      scale: number;
     };
-    expect(spec.stats).toEqual({ life: 520, stocks: 5, chip: 30 });
-    expect([data.life, data.stocks, data.chip]).toEqual([520, 5, 30]);
+    expect(spec.stats).toEqual({ life: 520, stocks: 5, chip: 30, scale: 55 });
+    expect([data.life, data.stocks, data.chip, data.scale]).toEqual([
+      520, 5, 30, 55,
+    ]);
   });
 
   it('keeps the crown and collar in the spec across both forms', () => {
@@ -5677,7 +5875,7 @@ describe("SAIBA's authored export", () => {
   it('adds her own sounds to the donor’s, the cues’ clips in order', () => {
     expect(own.sounds.map((s) => s.index)).toEqual([
       ...ryuko.sounds.map((s) => s.index),
-      ...Array.from({ length: 32 }, (_, i) => 20000 + i),
+      ...Array.from({ length: 33 }, (_, i) => 20000 + i),
     ]);
     expect(events('19104', 'sound')).toHaveLength(1);
   });
@@ -5694,21 +5892,21 @@ describe("SAIBA's authored export", () => {
         .filter(([, hits]) => hits.length),
     );
     expect(damage).toEqual({
-      '178': [16],
-      '180': [16],
-      '181': [26],
-      '182': [16],
-      '183': [16],
-      '184': [16],
-      '185': [20],
-      '186': [10],
-      '188': [12],
-      '189': [18],
-      '191': [14],
-      '192': [14],
-      '193': [14],
-      '194': [24],
-      '200': [15],
+      '178': [30],
+      '180': [30],
+      '181': [54],
+      '182': [28],
+      '183': [28],
+      '184': [28],
+      '185': [28],
+      '186': [14],
+      '188': [17],
+      '189': [25],
+      '191': [20],
+      '192': [20],
+      '193': [20],
+      '194': [44],
+      '200': [40],
       '19005': [16],
       '19006': [18],
       '19007': [30],
@@ -5727,9 +5925,9 @@ describe("SAIBA's authored export", () => {
   });
 
   // GO IN PEACE (HPA-1051): the turn downwind comes with him in front of her
-  // body, and the release 30 ticks later takes 36. She turns again for it, in
+  // body, and the release 30 ticks later takes 50. She turns again for it, in
   // case the wind was changed during the lift.
-  it('turns downwind on the throw, then lets him go and takes 36', () => {
+  it('turns downwind on the throw, then lets him go and takes 50', () => {
     expect(events('197', 'turn')).toEqual([
       { op: 'turn', downwind: 1, t: 14 },
       { op: 'turn', downwind: 1, t: 44 },
@@ -5737,6 +5935,6 @@ describe("SAIBA's authored export", () => {
     expect(events('197', 'hold').filter((e) => e.t === 14)).toMatchObject([
       { x: 0, y: -90 },
     ]);
-    expect(events('197', 'power')).toMatchObject([{ otherLife: -36, t: 44 }]);
+    expect(events('197', 'power')).toMatchObject([{ otherLife: -50, t: 44 }]);
   });
 });

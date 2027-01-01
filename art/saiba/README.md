@@ -219,6 +219,8 @@ the point the game places:
 
 ## The game folder
 
+The entrance (19060) follows her walk to the starting mark. She raises her hand, opens her wings and lands with the gust. The hover uses drawing offsets so her feet stay on the same mark. The feathers, flash and wind reuse her existing effects.
+
 `art/saiba/game/` builds the fighter (HPA-1051): `spec.json` (the contract is `art/shuwa/README.md`,
 "The game's spec"), `moves.json`, `ui/` (tile, HUD face, portrait, name and palettes), and `drawings/`
 with `anchors.json`, which `tools/game_art.py` writes from `sprites/`:

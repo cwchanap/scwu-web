@@ -21,16 +21,11 @@ import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { WIND_OFF } from './wind';
-import {
-  type SkillEffects,
-  inCrashFlight,
-  deltaAccent,
-  olderCount,
-} from './skillEffects';
+import { type SkillEffects, olderCount } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import type { InputStream } from './input';
-import { ART_SCALE } from './characters';
+import { armourOf, ART_SCALE } from './characters';
 import { animationDuration, animationFrame } from './animations';
 import type { ObjectKey } from './animations';
 import { fighterPose, FIGHTER_Z } from './matchActors';
@@ -84,6 +79,13 @@ vi.mock('phaser', async () => ({
 }));
 
 import phaserStub from './phaserStub';
+import {
+  deltaAccent,
+  deltaImages,
+  inCrashFlight,
+  skyBreakPose,
+} from './deltaEffects';
+import { recallBegin } from './rules/memory';
 import { TrainingScene } from './scene';
 
 // Tests share globals between files (isolate: false), so every stubbed one
@@ -193,11 +195,26 @@ const boot = (onMenu?: () => void, seed?: number) => {
       'clear',
       'fillStyle',
       'fillRect',
+      'fillTriangle',
+      'beginPath',
+      'moveTo',
+      'lineTo',
+      'closePath',
+      'fillPath',
+      'lineStyle',
+      'strokeEllipse',
     ])
       o[method] = (...args: unknown[]) => {
         if (method === 'setTexture' && typeof args[0] === 'string')
           o.texture = args[0];
-        if (method === 'setTexture') o.frame = args[1];
+        if (method === 'setTexture') {
+          o.frame = args[1];
+          const portrait = /^(saiba|delta)-419/.exec(o.texture);
+          if (portrait)
+            o.width = CHARACTERS[portrait[1] as Who].images.find(
+              (image) => image.index === 419,
+            )?.width;
+        }
         if (method === 'setFlip') o.flipX = args[0];
         if (method === 'setScale') {
           o.scale = args[0];
@@ -212,7 +229,10 @@ const boot = (onMenu?: () => void, seed?: number) => {
         if (method === 'setAlpha') o.alpha = args[0];
         // What the object is cropped to, as setCrop was last called: nothing
         // for a bare call, which clears the crop.
-        if (method === 'setCrop') o.crop = args.length ? args : undefined;
+        if (method === 'setCrop') {
+          o.crop = args.length ? args : undefined;
+          o.isCropped = !!args.length;
+        }
         if (method === 'setFlip') o.flip = args;
         if (method === 'setRotation') o.rotation = args[0];
         if (method === 'setPosition') {
@@ -360,7 +380,635 @@ const boot = (onMenu?: () => void, seed?: number) => {
   };
 };
 
+it.each(['saiba', 'delta'] as const)(
+  'frames each fighter’s own VS portrait and zooms on the speaking side (%s first)',
+  (first) => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const { scene, view, artIn } = boot();
+    artIn();
+    scene.reset('practice');
+    const m = new Match(
+      'cpu',
+      true,
+      0,
+      [first, first === 'delta' ? 'saiba' : 'delta'],
+      'greek',
+      true,
+    );
+    (view.begin as (match: Match, paused: boolean) => void)(m, true);
+    const draw = (tick: number) => {
+      while (m.roundTicks < tick) m.step({}, {});
+      scene.update(0, 10);
+      expect(view.error).toBeFalsy();
+      return view.effectSprites as {
+        texture: string;
+        crop?: number[];
+        scale: number;
+        flipX: boolean;
+      }[];
+    };
+    const portraits = (tick: number) => {
+      const sprites = draw(tick);
+      return [54, 55].map((clip, seat) => {
+        const sprite = sprites[m.effects.findIndex((e) => e.clip === clip)];
+        expect(sprite.texture).toContain(m.fighters[seat].who + '-419');
+        expect(sprite.flipX).toBe(seat === 1);
+        expect(sprite.crop![2] * sprite.scale).toBeCloseTo(218 * ART_SCALE, -1);
+        return sprite.scale;
+      });
+    };
+    const left = portraits(39);
+    const right = portraits(129);
+    expect(left[0]).toBeGreaterThan(right[0]);
+    expect(right[1]).toBeGreaterThan(left[1]);
+    const sprites = draw(230);
+    for (const [i] of m.effects.entries())
+      expect(sprites[i].crop).toBeUndefined();
+  },
+);
+
+describe('SAIBA and DELTA skills', () => {
+  // Record one frame at a time in source pixels, including both graphics layers.
+  function skillFrames(who: 'saiba' | 'delta', facing: 1 | -1 = 1) {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, [who, 'ryuko']);
+    const [f, other] = match.fighters;
+    f.x = 320 * ART_SCALE;
+    f.facing = facing;
+    const fx = view.skillEffects as SkillEffects;
+    const ink = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(ink);
+    const lights = vi.spyOn(fx, 'light');
+    const shade = vi.spyOn(fx, 'shadeStage');
+    const rings = vi.spyOn(ink, 'strokeEllipse');
+    const strokes = vi.spyOn(ink, 'fillTriangle');
+    const draw = () => {
+      lights.mockClear();
+      shade.mockClear();
+      rings.mockClear();
+      strokes.mockClear();
+      const sprites = match.effects.map(() => {
+        const sprite = scene.add.image(0, 0, 'skill');
+        Object.assign(sprite, {
+          x: 660,
+          y: -210,
+          displayWidth: 120,
+          displayHeight: 60,
+        });
+        return sprite;
+      });
+      fx.draw(match, sprites);
+      return {
+        lights: lights.mock.calls.map(([, x, y]) => [x, y]),
+        shade: shade.mock.calls[0]?.[0],
+        rings: [...rings.mock.calls],
+        strokes: [...strokes.mock.calls],
+        sprite: sprites[0],
+      };
+    };
+    const move = (branch: number, age: number) => {
+      Object.assign(f, { action: 'script', branch, age });
+      return draw();
+    };
+    const shot = (clip: number, age: number) => {
+      const e = spawn(match, 0, clip, { x: 720, y: -180, facing });
+      e.age = age;
+      match.effects = [e];
+      return draw();
+    };
+    return { match, f, other, move, shot, draw };
+  }
+
+  it('keeps heavy recoil shards behind DELTA and clears them on rapid hits', () => {
+    const { f, draw } = skillFrames('delta');
+    Object.assign(f, { action: 'hitHeavy', age: 2 });
+    const shards = draw().strokes;
+    expect(shards.length).toBeGreaterThan(0);
+    expect(shards.every(([x]) => x < f.x / ART_SCALE)).toBe(true);
+    f.action = 'hitRapid';
+    expect(draw().strokes).toHaveLength(0);
+  });
+
+  it('lights SAIBA’s front foot only during the push off the floor', () => {
+    const { f, draw } = skillFrames('saiba', -1);
+    f.action = 'getUp';
+    for (const age of [6, 7, 18, 19]) {
+      f.age = age;
+      expect(draw().lights).toEqual(age === 7 || age === 18 ? [[250, -1]] : []);
+    }
+  });
+
+  it('closes KURO and SHIRO from opposite heights and trails CYFLASH behind the shot', () => {
+    const { shot } = skillFrames('saiba');
+    for (const [clip, dir] of [
+      [19112, 1],
+      [19113, -1],
+    ]) {
+      const [, y, , , , tail] = shot(clip, 4).strokes[0];
+      expect((tail - y) * dir).toBeGreaterThan(0);
+    }
+    const rings = shot(19120, 14).rings;
+    expect(rings.map(([x]) => x)).toEqual([464, 448, 432]);
+    expect(shot(19115, 2).rings[0].slice(0, 2)).toEqual([480, -3]);
+    expect(shot(19131, 8).rings[0][2]).toBeGreaterThan(
+      shot(19131, 0).rings[0][2],
+    );
+  });
+
+  it('keeps the firebird centred as it flaps and ends the dive trail with the flight', () => {
+    const { move, shot } = skillFrames('saiba');
+    expect(move(19033, 35).strokes.length).toBeGreaterThan(0);
+    expect(move(19033, 36).strokes).toHaveLength(0);
+    const wings = shot(19123, 0).sprite;
+    const flap = shot(19123, 4).sprite;
+    expect(flap.scale).toBeGreaterThan(wings.scale);
+    expect(flap).toMatchObject({ x: wings.x, y: wings.y });
+  });
+
+  it('lights the opening CROSS GUARD poses before the blades lock', () => {
+    const { move } = skillFrames('delta');
+    for (const [age, x, y] of [
+      [0, 312, -76],
+      [4, 316, -88],
+      [12, 324, -100],
+    ])
+      expect(move(17064, age).lights).toContainEqual([x, y]);
+  });
+
+  it.each([1, -1] as const)(
+    'aims both tips at the distant FULL RECALL attacker facing %i',
+    (facing) => {
+      const { f, other, move } = skillFrames('delta', facing);
+      recallBegin(f, false);
+      recallBegin(f, true);
+      f.memory!.riposteTarget = other;
+      other.x = f.x + facing * 800 * ART_SCALE;
+      const tip = other.x / ART_SCALE;
+      expect(move(17065, 0).lights).toEqual(
+        expect.arrayContaining([
+          [tip, -148],
+          [tip, -133],
+        ]),
+      );
+      expect(move(17065, 4).lights).toContainEqual([320 + 88 * facing, -164]);
+      expect(move(17065, 12).lights).toContainEqual([320, -114]);
+      expect(move(17065, 17).lights).not.toContainEqual([320, -114]);
+    },
+  );
+
+  it.each([1, -1] as const)(
+    'tracks the raised SKY BREAK lance, held target and dive facing %i',
+    (facing) => {
+      const { move } = skillFrames('delta', facing);
+      expect(move(17180, 0).rings[0].slice(0, 2)).toEqual([320, -4]);
+      for (const [t, dx, y] of [
+        [25, 48, -208],
+        [30, 50, -208],
+        [40, 42, -232],
+        [48, 36, -288],
+      ])
+        expect(move(17180, t).lights).toContainEqual([320 + facing * dx, y]);
+      expect(move(17180, 60).strokes).toHaveLength(0);
+      const grip = 320 + facing * 95;
+      expect(move(17181, 0).lights).toContainEqual([grip, -116]);
+      expect(move(17181, 24).lights).toContainEqual([320 + facing * 121, -120]);
+      expect(move(17181, 56).lights.some(([, y]) => y > -60)).toBe(true);
+      expect(move(17181, 70).lights).toContainEqual([grip, -208]);
+      expect(move(17181, 116).lights.every(([, y]) => y < -170)).toBe(true);
+      for (const hit of [157, 207, 257]) {
+        expect(move(17181, hit - 1).lights).not.toContainEqual([grip, -236]);
+        const frame = move(17181, hit);
+        expect(frame.lights).toContainEqual([grip, -236]);
+        // At contact Delta crosses the grip. The seven trails should start
+        // under his body and run opposite the direction of this pass.
+        const direction = hit === 207 ? -facing : facing;
+        for (const [x1, , x2, , tip] of frame.strokes.slice(0, 7)) {
+          expect(Math.abs((x1 + x2) / 2 - grip)).toBeLessThan(30);
+          expect((tip - grip) * direction).toBeLessThan(0);
+        }
+      }
+      expect(move(17181, 390).lights).toContainEqual([320 - facing * 54, -232]);
+      expect(move(17181, 422).lights).toContainEqual([320 + facing * 135, -68]);
+      const end = move(17181, 480);
+      expect(end.shade).toBeUndefined();
+      expect(end.strokes).toHaveLength(0);
+    },
+  );
+
+  it('reverses the thrust for BACK and lights both sides at ROUND contact', () => {
+    const { move } = skillFrames('delta');
+    expect(move(17020, 8).lights).toContainEqual([467, -86]);
+    const [x, , , , tip] = move(17022, 6).strokes[0];
+    expect(tip).toBeLessThan(x);
+    for (const [branch, age] of [
+      [17022, 10],
+      [17023, 0],
+    ])
+      expect(move(branch, age).lights).toContainEqual([190, -128]);
+    expect(move(17024, 14).lights.map(([x]) => x)).toEqual([475, 199]);
+    expect(move(17024, 28).lights).toHaveLength(0);
+  });
+
+  it('pulls PAYBACK into the lance before the dash and trails the hit', () => {
+    const { move } = skillFrames('delta');
+    const start = move(17140, 0);
+    const ready = move(17140, 39);
+    expect(ready.rings[0][2]).toBeLessThan(start.rings[0][2]);
+    expect(move(17140, 40).strokes).toHaveLength(0);
+    const wake = move(17141, 0).strokes;
+    expect(wake.length).toBeGreaterThan(0);
+    expect(wake.every(([x, , , , tip]) => tip < x)).toBe(true);
+  });
+
+  it('reverses the CRASH INTRUDE wake on the return and scatters shards above the floor', () => {
+    const { move, shot } = skillFrames('delta');
+    for (const [branch, start, dir] of [
+      [17030, 75, 1],
+      [17031, 51, -1],
+    ]) {
+      expect(move(branch, start - 1).strokes).toHaveLength(0);
+      const [x, , , , tip] = move(branch, start + 5).strokes[0];
+      expect((x - tip) * dir).toBeGreaterThan(0);
+      expect(move(branch, start + 16).strokes).toHaveLength(0);
+    }
+    expect(shot(17056, 7).strokes.some(([, y]) => y < -40)).toBe(true);
+  });
+
+  it('keeps SAIBA’s landing marker on the floor and expands the seal after ADVENT', () => {
+    const { move } = skillFrames('saiba');
+    expect(move(19020, 14).strokes.length).toBeGreaterThan(0);
+    expect(move(19020, 30).strokes).toHaveLength(0);
+    expect(move(19020, 54).strokes.length).toBeGreaterThan(0);
+    const ring = move(19020, 75).rings[0];
+    expect(ring.slice(0, 2)).toEqual([320, -4]);
+    expect(move(19020, 90).rings[0][2]).toBeGreaterThan(ring[2]);
+    expect(move(19020, 105).rings).toHaveLength(0);
+  });
+
+  it('raises SANCTUS pillars from the floor and draws the target over SAIBA before release', () => {
+    const { shot } = skillFrames('saiba');
+    const widths = [19152, 19153, 19154].map((clip) => {
+      const ring = shot(clip, 5).rings[0];
+      expect(ring.slice(0, 2)).toEqual([480, -4]);
+      return ring[2];
+    });
+    expect(widths[0]).toBeLessThan(widths[1]);
+    expect(widths[1]).toBeLessThan(widths[2]);
+    const { move } = skillFrames('saiba');
+    for (const [t, dx] of [
+      [138, 84],
+      [150, 55],
+      [156, 0],
+    ])
+      expect(move(19051, t).lights).toContainEqual([320 + dx, -225]);
+    expect(move(19051, 161).lights).toContainEqual([320, -238]);
+    expect(move(19051, 188).shade).toBe(0);
+  });
+
+  it('grows COSMO NOVA around its centre behind SAIBA until it becomes active', () => {
+    const { move, shot } = skillFrames('saiba');
+    expect(move(19045, 50).lights).toContainEqual([320, -365]);
+    expect(move(19045, 100).lights).toHaveLength(0);
+    const charge = shot(19142, 0);
+    const active = shot(19142, 14);
+    expect(charge.sprite.depth).toBe(depthOf(16, 0));
+    expect(active.sprite.depth).not.toBe(depthOf(16, 0));
+    expect(charge.sprite.scale).toBeLessThan(active.sprite.scale);
+    for (const frame of [charge, active]) {
+      expect(frame.sprite).toMatchObject({ x: 720, y: -180 });
+      expect(frame.lights).toContainEqual([480, -120]);
+    }
+  });
+
+  it.each([1, -1] as const)(
+    'crosses the blades at the actual hit through CROSS GUARD’s pause facing %i',
+    (facing) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const match = new Match('practice', false, 3, ['delta', 'saiba']);
+      const f = match.fighters[0];
+      Object.assign(f, { action: 'script', branch: 17064, facing, age: 23 });
+      const fx = view.skillEffects as SkillEffects;
+      const shade = vi.spyOn(fx, 'shadeStage');
+      const light = vi.spyOn(fx, 'light');
+      const ink = scene.add.graphics();
+      const points = vi.spyOn(ink, 'lineTo');
+      vi.spyOn(scene.add, 'graphics').mockReturnValue(ink);
+      fx.draw(match, []);
+      expect(shade).toHaveBeenCalledOnce();
+      f.age++;
+      fx.draw(match, []);
+      expect(shade).toHaveBeenCalledOnce();
+      expect(points).not.toHaveBeenCalled();
+
+      f.branch = 17065;
+      f.age = 0;
+      const [trail] = deltaImages(f);
+      expect((trail.x - f.x) * facing).toBeLessThan(0);
+      expect(trail.pose).toBe(animationFrame(17064, 12, 'delta'));
+      const spark = spawn(match, 0, 340, { x: 720, y: -180, facing });
+      Object.assign(spark, {
+        impact: 340,
+        originBranch: 17065,
+        spark: { kind: 67, blocked: false },
+      });
+      match.effects = [spark];
+      const sprite = scene.add.image(0, 0, 'spark');
+      const draw = (age: number) => {
+        spark.age = age;
+        points.mockClear();
+        light.mockClear();
+        fx.draw(match, [sprite]);
+        return [...points.mock.calls];
+      };
+      const opening = draw(0);
+      expect(opening.length).toBeGreaterThan(0);
+      const crossed = draw(8);
+      expect(crossed).not.toEqual(opening);
+      expect(light.mock.calls.some(([, x, y]) => x === 480 && y === -120)).toBe(
+        true,
+      );
+      for (const sign of [1, -1])
+        expect(
+          crossed.some(
+            ([x, y]) => (x - 480) * facing > 100 && (y + 120) * sign > 60,
+          ),
+        ).toBe(true);
+      f.age = 8;
+      expect(deltaImages(f)).toEqual([]);
+      expect(draw(21)).toHaveLength(0);
+      expect(light.mock.calls.map(([, x, y]) => [x, y])).toEqual([
+        [f.x / ART_SCALE + 113 * facing, -230],
+        [f.x / ART_SCALE - 92 * facing, -102],
+      ]);
+    },
+  );
+
+  it('fades a one-stock cast with the flash after ECHO returns to idle', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, ['delta', 'saiba']);
+    const fx = view.skillEffects as SkillEffects;
+    const shade = vi.spyOn(fx, 'shadeStage');
+    const sprite = scene.add.image(0, 0, 'cast');
+    const flash = spawn(match, 0, 371, { x: 0, y: 0 });
+    flash.originBranch = 17170;
+    match.effects = [flash];
+    for (const age of [5, 37, 46]) {
+      flash.age = age;
+      fx.draw(match, [sprite]);
+    }
+    expect(shade.mock.calls).toEqual([[0.94], [0.47]]);
+  });
+
+  it('tracks all three SKY BREAK passes and clears the trail on landing', () => {
+    const f = new Match('practice', false, 3, ['delta', 'saiba']).fighters[0];
+    Object.assign(f, { action: 'script', branch: 17181 });
+    const at = (t: number) =>
+      skyBreakPose(animationFrame(17181, t, 'delta'), t);
+    for (const t of [157, 207, 257]) {
+      f.age = t;
+      const pose = at(t);
+      expect(pose.flip_x).toBe(t === 207);
+      expect(Math.sign(at(t + 1).dx - at(t - 1).dx)).toBe(t === 207 ? -1 : 1);
+      expect(deltaImages(f).map((p) => p.pose)).toEqual([at(t - 6), at(t - 3)]);
+    }
+    // He takes off, hovers behind the target, then dives forward.
+    expect(at(128).dy).toBeLessThan(at(116).dy);
+    for (const t of [286, 310, 350])
+      expect(at(t).dx).toBeLessThan(animationFrame(17181, t, 'delta').dx);
+    expect(at(421).dx).toBeGreaterThan(at(390).dx);
+    expect(at(421).dy).toBeGreaterThan(at(390).dy);
+    f.age = 422;
+    expect(deltaImages(f)).toEqual([]);
+    expect(at(422).dy).toBe(0);
+  });
+
+  it.each([1, -1] as const)(
+    'trails the crossing lance only until the backward stab facing %i',
+    (facing) => {
+      const f = new Match('practice', false, 3, ['delta', 'saiba']).fighters[0];
+      Object.assign(f, {
+        action: 'script',
+        facing,
+        branch: 17022,
+        age: 6,
+        vx: facing * 36,
+      });
+      expect(deltaImages(f).map((p) => p.x)).toEqual([
+        f.x - 4 * f.vx,
+        f.x - 2 * f.vx,
+      ]);
+      f.age = 10;
+      expect(deltaImages(f)).toEqual([]);
+    },
+  );
+
+  it.each([1, -1] as const)(
+    'keeps the VOLTEKKA light on the crystal as Delta changes poses facing %i',
+    (facing) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const match = new Match('practice', false, 3, ['delta', 'ryuko']);
+      const f = match.fighters[0];
+      const fx = view.skillEffects as SkillEffects;
+      const light = vi.spyOn(fx, 'light');
+      const sprite = scene.add.image(0, 0, 'beam');
+      f.facing = facing;
+      f.action = 'script';
+      f.x = 320 * ART_SCALE;
+      for (const [branch, age, clip, dx, dy] of [
+        // On a first-tick guard the muzzle isn't visible yet.
+        [17110, 0, 0, 3, -113],
+        [17110, 29, 17111, 3, -113],
+        [17160, 89, 0, 12, -227],
+        [17160, 90, 0, 4, -205],
+        [17160, 208, 17161, 16, -289],
+        [17160, 209, 17161, 8, -246],
+      ]) {
+        f.branch = branch;
+        f.age = age;
+        match.effects = [];
+        if (clip) {
+          const e = spawn(match, 0, clip, {
+            x: f.x,
+            y: -125 * ART_SCALE,
+            facing,
+          });
+          e.age = 1;
+          match.effects = [e];
+        }
+        light.mockClear();
+        fx.draw(match, [sprite.setVisible(true)]);
+        const x = 320 + (facing === 1 ? dx : -dx - 1);
+        expect(
+          light.mock.calls.some(
+            ([frame, px, py]) => frame === 8 && px === x && py === dy,
+          ),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.each([1, -1] as const)(
+    'reaches the far wall with Blaster facing %i and holds the fan during hit-stop',
+    (facing) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const match = new Match('practice', false, 3, ['delta', 'ryuko']);
+      const f = match.fighters[0];
+      f.x = match.cameraX + (facing === 1 ? 50 : WIDTH - 50);
+      f.action = 'script';
+      f.branch = 17160;
+      f.facing = facing;
+      f.age = 170;
+      const rays = spawn(match, 0, 17161, {
+        x: f.x,
+        y: -195 * ART_SCALE,
+        facing,
+      });
+      match.effects = [rays];
+      rays.age = 0;
+      const lines = scene.add.graphics();
+      const bands = vi.spyOn(lines, 'fillTriangle');
+      vi.spyOn(scene.add, 'graphics').mockReturnValueOnce(lines);
+      const fx = view.skillEffects as SkillEffects;
+      const original = scene.add.image(0, 0, 'rays');
+      const frame = () => {
+        bands.mockClear();
+        fx.draw(match, [original.setVisible(true)]);
+        return [...bands.mock.calls];
+      };
+      const first = frame();
+      expect(original.visible).toBe(false);
+      expect(lines.depth).toBeGreaterThan(depthOf(15, 0));
+      expect(lines.depth).toBeLessThan(depthOf(18, 0));
+      const far = match.cameraX + (facing === 1 ? WIDTH : 0);
+      expect(
+        first.some(([, , x, , x2]) =>
+          [x, x2].some((px) => (px * ART_SCALE - far) * facing >= 0),
+        ),
+      ).toBe(true);
+      // No downward spoke through the safe spot under his feet.
+      const centre = f.x / ART_SCALE;
+      const origin = () => {
+        const [x1, y1, x2, y2] = frame()[0];
+        return [(x1 + x2) / 2, (y1 + y2) / 2];
+      };
+      const base = Math.trunc(centre);
+      expect(origin()).toEqual([base + (facing === 1 ? 16 : -17), -289]);
+      expect(
+        first.some(([, , , , x, y]) => y > 0 && Math.abs(x - centre) < 97),
+      ).toBe(false);
+      f.age += 13;
+      expect(frame()).toEqual(first);
+      f.age = 209;
+      expect(origin()).toEqual([base + (facing === 1 ? 8 : -9), -246]);
+      f.age = 183;
+      rays.age += 13;
+      expect(frame()).not.toEqual(first);
+      match.effects = [];
+      expect(frame()).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ...[19120, 19142, 19033].map((origin) => ['saiba', origin, 344] as const),
+    ...[17030, 17060, 17110, 17140, 17160].map(
+      (origin) => ['delta', origin, 340] as const,
+    ),
+  ])(
+    'anchors %s impact bursts from %i to the first unblocked spark',
+    (who, origin, impact) => {
+      const { match, f, draw } = skillFrames(who);
+      if (origin === 17160)
+        Object.assign(f, { action: 'script', branch: origin, age: 175 });
+      const spark = spawn(match, 0, impact, { x: 720, y: -180 });
+      Object.assign(spark, {
+        age: 4,
+        impact,
+        originBranch: origin,
+        spark: { kind: 1, blocked: false },
+      });
+      match.effects = [spark];
+      expect(draw().rings[0].slice(0, 2)).toEqual([480, -120]);
+      spark.spark!.blocked = true;
+      expect(draw().rings).toHaveLength(0);
+      spark.spark!.blocked = false;
+      spark.clip = 347;
+      expect(draw().rings).toHaveLength(0);
+    },
+  );
+
+  it('orbits during FULL RECALL even before the five-second timer starts', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, ['delta', 'saiba']);
+    const f = match.fighters[0];
+    f.branch = 17130;
+    recallBegin(f, false);
+    const lines = scene.add.graphics();
+    const shards = vi.spyOn(lines, 'fillTriangle');
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(lines);
+    const draw = () => {
+      shards.mockClear();
+      (view.skillEffects as SkillEffects).draw(match, []);
+      return [...shards.mock.calls];
+    };
+    const cast = draw();
+    expect(cast.length).toBeGreaterThan(0);
+    f.age += 12;
+    expect(draw()).not.toEqual(cast);
+    recallBegin(f, true);
+    f.branch = null;
+    const orbit = draw();
+    f.age++;
+    expect(draw()).toEqual(orbit);
+    f.memory!.full!.ticks--;
+    expect(draw()).not.toEqual(orbit);
+  });
+
+  it('keeps both CRASH INTRUDE echoes on the authored path until the pass ends', () => {
+    const f = new Match('practice', false, 3, ['delta', 'saiba']).fighters[0];
+    for (const [branch, start] of [
+      [17030, 75],
+      [17031, 51],
+    ]) {
+      f.branch = branch;
+      f.age = start + 4;
+      expect(deltaImages(f).map((s) => s.pose.dx)).toEqual(
+        [2, 3].map((i) => animationFrame(branch, start + i, 'delta').dx),
+      );
+      f.age = start + 16;
+      expect(deltaImages(f)).toHaveLength(0);
+    }
+  });
+});
+
 describe('DELTA visual feedback', () => {
+  it('keeps the landing rings below the HUD and clears them when the entrance ends', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('cpu', true, 0, ['delta', 'ryuko']);
+    const lines = scene.add.graphics();
+    const rings = vi.spyOn(lines, 'strokeEllipse');
+    const clear = vi.spyOn(lines, 'clear');
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(lines);
+    const f = match.fighters[0];
+    while (match.roundTicks < 133) match.step({}, {});
+    fx.draw(match, []);
+    expect(lines).toMatchObject({ x: 0, y: GROUND, scale: ART_SCALE });
+    expect(rings.mock.calls[0].slice(0, 2)).toEqual([f.x / ART_SCALE, 0]);
+    expect(lines.depth).toBe(depthOf(14, 1));
+    while (match.roundTicks < 250) match.step({}, {});
+    fx.draw(match, []);
+    expect(clear).toHaveBeenCalledOnce();
+    expect(rings).toHaveBeenCalledTimes(2);
+  });
+
   it.each([0, 1] as const)(
     'shows the Blaster aura only on planted CRASH INTRUDE poses, seat %i',
     (side) => {
@@ -421,7 +1069,7 @@ describe('DELTA visual feedback', () => {
       );
       const f = m.fighters[side];
       for (let t = 0; t <= 19; t++) {
-        const input = t === 0 ? { command: 7 } : {};
+        const input = t === 0 ? { command: 11 } : {};
         if (side) m.step({}, input);
         else m.step(input, {});
       }
@@ -502,7 +1150,9 @@ describe('DELTA visual feedback', () => {
         if (t === 181) {
           expect(alpha(406)).toBeLessThan(0.25);
           expect(alpha(347)).toBeLessThan(0.5);
-          expect(alpha(17161)).toBe(1);
+          // The rotating rays now replace the fixed-size sheet.
+          expect(m.effects.some((e) => e.clip === 17161)).toBe(true);
+          expect(alpha(17161)).toBeUndefined();
         }
         if (t === 290) expect(alpha(340)).toBe(1);
       }
@@ -557,6 +1207,205 @@ describe('DELTA visual feedback', () => {
       }
     },
   );
+});
+
+describe('5-TIMES skill effects', () => {
+  it('hands a late SKY CLEAVER hit to the crescent without restarting the trail', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five, target] = match.fighters;
+    target.x = five.x + 345;
+    const added = vi.spyOn(scene.add, 'image');
+    const arc = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+    const edge = vi.spyOn(arc, 'lineTo');
+    const draw = () => {
+      fx.draw(
+        match,
+        match.effects.map(() => scene.add.image(0, 0, 'original')),
+      );
+      return added.mock.results
+        .map((r) => r.value)
+        .filter((s) => s.visible && s.frame === 5);
+    };
+    // Ryuko walks into the box near the end of its active window.
+    for (let t = 0; t <= 16; t++)
+      match.step({ hitUp: t === 0 }, { left: true });
+    expect([five.branch, five.age]).toEqual([18110, 16]);
+    const trail = draw();
+    expect(trail.length).toBeGreaterThan(0);
+    const tip = Math.min(...trail.map((s) => s.y));
+    match.step({}, {});
+    expect(five.branch).toBe(18111);
+    expect(draw()).toHaveLength(0);
+    expect(edge.mock.calls.some(([, y]) => y <= tip)).toBe(true);
+  });
+
+  it.each([1, -1] as const)(
+    'draws one SKY CLEAVER burst at a clean hit facing %i and none on guard or miss',
+    (d) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const added = vi.spyOn(scene.add, 'image');
+      const arc = scene.add.graphics();
+      vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+      const edge = vi.spyOn(arc, 'lineTo');
+      const clear = vi.spyOn(arc, 'clear');
+      for (const result of ['hit', 'guard', 'miss']) {
+        const side = d === 1 ? 0 : 1;
+        const match = new Match(
+          'practice',
+          false,
+          3,
+          side ? ['ryuko', 'fivetimes'] : ['fivetimes', 'ryuko'],
+        );
+        const five = match.fighters[side];
+        match.fighters[1 - side].x =
+          five.x + d * (result === 'miss' ? 460 : 150);
+        const step = (hitUp = false) => {
+          const guard = result === 'guard';
+          if (side) match.step({ guard }, { hitUp });
+          else match.step({ hitUp }, { guard });
+        };
+        const draw = () => {
+          edge.mockClear();
+          clear.mockClear();
+          fx.draw(
+            match,
+            match.effects.map(() =>
+              scene.add.image(0, 0, 'original').setVisible(true),
+            ),
+          );
+          return added.mock.results
+            .map((r) => r.value)
+            .filter((s) => s.visible && s.frame === 9);
+        };
+        for (let t = 0; t < 12; t++) step(t === 0);
+        const rings = draw();
+        if (result !== 'hit') {
+          expect(edge).not.toHaveBeenCalled();
+          expect(rings).toHaveLength(0);
+          continue;
+        }
+        const spark = match.effects.find(
+          (e) => e.spark && e.clip === e.impact,
+        )!;
+        expect(rings).toHaveLength(1);
+        expect(rings[0].x).toBeCloseTo(spark.x);
+        expect(rings[0].y).toBeCloseTo(GROUND + spark.y);
+        expect(
+          edge.mock.calls.some(([x]) => d * (x - five.x) > 160 * ART_SCALE),
+        ).toBe(true);
+        const radius = rings[0].scaleY;
+        for (let t = 0; t < 7; t++) step();
+        expect(five.hitStop).toBeGreaterThan(0);
+        expect(draw()[0].scaleY).toBeGreaterThan(radius);
+        for (let t = 0; t < 15; t++) step();
+        expect(draw()).toHaveLength(0);
+        // The crescent outlasts the contact spark and passes overhead as
+        // the victim lifts off. The next idle frame clears it completely.
+        for (let t = 0; t < 14; t++) step();
+        draw();
+        expect(
+          edge.mock.calls.some(([, y]) => y < GROUND - 300 * ART_SCALE),
+        ).toBe(true);
+        for (let t = 0; t < 32; t++) step();
+        draw();
+        expect(clear).toHaveBeenCalled();
+        expect(edge).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('fades the SKY CLEAVER crescent through the high jump and air G', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five, target] = match.fighters;
+    target.x = five.x + 150;
+    const arc = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+    const edge = vi.spyOn(arc, 'lineTo');
+    const shade = vi.spyOn(scene.add, 'rectangle');
+    let previous = 1;
+    for (let t = 0; t <= 61; t++) {
+      match.step({ hitUp: t === 0, jump: t === 30, punch: t === 54 }, {});
+      if (t === 48) expect(five.branch).toBe(6);
+      if (t === 55) expect(five.branch).toBe(214);
+      if (t < 42) continue;
+      edge.mockClear();
+      fx.draw(
+        match,
+        match.effects.map(() =>
+          scene.add.image(0, 0, 'original').setVisible(true),
+        ),
+      );
+      const alpha = shade.mock.results[0].value.alpha;
+      expect(edge.mock.calls.length > 0, `tick ${t}`).toBe(t < 61);
+      expect(alpha).toBeLessThan(previous);
+      previous = alpha;
+    }
+    expect(previous).toBe(0);
+  });
+
+  it('dims stacked SB flashes and sparks without dimming a PIN 5 explosion', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const at = { x: 600, y: -100 };
+    const effects = [324, 275, 324].map((clip) => spawn(match, 0, clip, at));
+    effects[0].originBranch = 238;
+    effects[1].originBranch = 240;
+    effects[1].spark = { kind: 4, blocked: false };
+    effects[2].originBranch = 18080;
+    match.effects = effects;
+    const sprites = effects.map((e) => {
+      e.age = 5;
+      return scene.add.image(0, 0, 'original').setAlpha(1);
+    });
+    (view.skillEffects as SkillEffects).draw(match, sprites);
+    expect(sprites[0].alpha).toBeLessThan(0.25);
+    expect(sprites[1].alpha).toBeLessThan(0.25);
+    expect(sprites[2].alpha).toBe(1);
+  });
+
+  it('traces the five-point star during the KO stop and clears the wave after release', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five, victim] = match.fighters;
+    const original = scene.add.image(0, 0, 'original');
+    const added = vi.spyOn(scene.add, 'image');
+    const visible = () =>
+      added.mock.results.map((r) => r.value).filter((s) => s.visible);
+    five.branch = 18091;
+    five.age = 70;
+    five.grabbed = victim;
+    victim.hp = 0;
+    match.endingTicks = 25;
+    match.effects = [];
+    fx.draw(match, []);
+    expect(visible().filter((s) => s.frame === 5)).toHaveLength(5);
+    five.age = 77;
+    const wave = spawn(match, 0, 18112, { x: 560, y: 0 });
+    match.effects = [wave];
+    wave.age = 5;
+    fx.draw(match, [original.setVisible(true)]);
+    const edges = visible()
+      .filter((s) => s.frame === 11)
+      .map((s) => s.x);
+    expect(edges[0]).toBeCloseTo(wave.x - WIDTH / 2);
+    expect(edges[1]).toBeCloseTo(wave.x + WIDTH / 2);
+    expect(visible().some((s) => s.frame === 5)).toBe(false);
+    match.effects = [];
+    fx.draw(match, []);
+    expect(visible()).toHaveLength(0);
+  });
 });
 
 describe('SHUWA and TOPPA skill effects', () => {
@@ -850,6 +1699,8 @@ describe('SHUWA and TOPPA skill effects', () => {
       [13229, 20],
       [13229, 60],
       [11278, 20],
+      [16011, 20],
+      [16011, 40],
       [14347, 35],
       ['14347+32', 5],
       [292, 10],
@@ -952,7 +1803,7 @@ describe('SHUWA and TOPPA skill effects', () => {
     artIn();
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
-    match.effects = [271, 233, 12269, 227, 12263].map((clip) => {
+    match.effects = [271, 233, 227].map((clip) => {
       const effect = spawn(match, 0, clip, { x: 600, y: -100 });
       effect.age = 5;
       return effect;
@@ -1299,6 +2150,13 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(added.get('shuwa-sound-16')?.volume).toBe(1);
   play('shuwa-sound-15');
   expect(added.get('shuwa-sound-15')?.volume).toBe(0.8);
+  const [firstFlinch, secondFlinch] = CHARACTERS.toppa.hitImpact!.flinches;
+  play(`toppa-sound-${firstFlinch}`, 1);
+  play(`toppa-sound-${secondFlinch}`, 1);
+  expect(added.has(`toppa-sound-${secondFlinch}`)).toBe(false);
+  added.get(`toppa-sound-${firstFlinch}`)!.isPlaying = false;
+  play(`toppa-sound-${secondFlinch}`, 1);
+  expect(added.get(`toppa-sound-${secondFlinch}`)?.volume).toBe(0.8);
   play('toppa-sound-27', 1);
   expect(added.get('toppa-sound-27')?.volume).toBe(1);
 });
@@ -1367,19 +2225,20 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
     scene.match.sounds = sounds;
     (view.playMatchSounds as () => void)();
   };
-  const [one, three, back] = [8, 3, 20001].map((i) => `fivetimes-sound-${i}`);
+  const recall = CHARACTERS.fivetimes.wake!.sounds!.return;
+  const [one, three, back] = [8, 3, recall].map((i) => `fivetimes-sound-${i}`);
   tick({ owner: 0, index: 8, gain: 0.32, voice: true });
   expect(added.get(one)!.play).toHaveBeenLastCalledWith({ volume: 0.32 });
   // The next line stops the last; an effect stops neither.
   const stops = added.get(one)!.stop.mock.calls.length;
-  tick({ owner: 0, index: 20001, gain: 0.5 });
+  tick({ owner: 0, index: recall, gain: 0.5 });
   expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 0.5 });
   expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops);
   tick({ owner: 0, index: 3, gain: 0.35, voice: true });
   expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops + 1);
   expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 0.35 });
   // A cached sound is told its volume again, its own without a gain.
-  tick({ owner: 0, index: 20001, gain: 1 });
+  tick({ owner: 0, index: recall, gain: 1 });
   expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 1 });
   // The same number played unmarked is another voice, at its own level as
   // before, and no line: it stops none. The marked one is cached apart.
@@ -1403,6 +2262,20 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
   );
   expect(marked.play).toHaveBeenLastCalledWith({ volume: 0.16 });
   expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 1 });
+  // Both entrances hit the floor in sync. Each copy plays at half gain.
+  for (const fighter of scene.match.fighters) fighter.branch = 18130;
+  tick(
+    { owner: 0, index: 20001, gain: 0.68 },
+    { owner: 1, index: 20001, gain: 0.68 },
+  );
+  const voices = view.voices as typeof added;
+  const left = voices.get('0:fivetimes-sound-20001')!;
+  const right = voices.get('1:fivetimes-sound-20001')!;
+  expect(left.play).toHaveBeenCalledExactlyOnceWith({ volume: 0.34 });
+  expect(right.play).toHaveBeenCalledExactlyOnceWith({ volume: 0.34 });
+  tick({ owner: 1, index: 20001, gain: 0.68 });
+  expect(left.play).toHaveBeenCalledOnce();
+  expect(right.play).toHaveBeenNthCalledWith(2, { volume: 0.68 });
   // A gain multiplies the volume the spec gives the clip (DELTA's thrust).
   scene.match = new Match('practice', false, 0, ['delta', 'ryuko']);
   tick({ owner: 0, index: 20000, gain: 0.5 });
@@ -1530,13 +2403,43 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   scene.match.sounds = [{ owner: 0, index: 8, gain: 0.32, voice: true }];
   tick();
   expect(outputs.get('fivetimes-sound-8')!.connect).toHaveBeenCalledWith(
-    gainNodes[2],
+    gainNodes[3],
   );
   expect(gains[1]).toHaveBeenLastCalledWith(0.5, 7, 0.012);
   playing.set('fivetimes-sound-8', false);
   scene.match.sounds = [];
   tick();
   expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
+  // A lethal VOLTEKKA lands while the attack call is still playing.
+  // The victim has priority in either seat, including on a double KO.
+  scene.match = new Match('practice', false, 0, ['delta', 'saiba']);
+  reset();
+  scene.match.sounds = [
+    { owner: 0, index: 20015 },
+    { owner: 1, index: 16 },
+  ];
+  tick();
+  expect(outputs.get('delta-sound-20015')!.connect).toHaveBeenCalledWith(
+    shapers[0],
+  );
+  expect(outputs.get('saiba-sound-16')!.connect).toHaveBeenCalledWith(
+    shapers[2],
+  );
+  expect(gains[3]).toHaveBeenLastCalledWith(0.28, 7, 0.012);
+  expect(gains[0]).toHaveBeenLastCalledWith(0.52, 7, 0.012);
+  scene.match.sounds = [{ owner: 0, index: 16 }];
+  tick();
+  expect(outputs.get('delta-sound-16')!.connect).toHaveBeenCalledWith(
+    shapers[2],
+  );
+  scene.match.sounds = [];
+  playing.set('saiba-sound-16', false);
+  tick();
+  expect(gains[3]).toHaveBeenCalledOnce();
+  playing.set('delta-sound-16', false);
+  tick();
+  expect(gains[3]).toHaveBeenLastCalledWith(1, 7, 0.08);
+  expect(gains[0]).toHaveBeenLastCalledWith(1, 7, 0.045);
   scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
   reset();
   expect(output.connect).toHaveBeenLastCalledWith(destination);
@@ -1545,7 +2448,7 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   view.select = new CharacterSelect();
   scene.match = new Match('practice', false, 0, ['shuwa', 'toppa']);
   reset();
-  expect(shapers).toHaveLength(2);
+  expect(shapers).toHaveLength(3);
   view.select = null;
 });
 
@@ -4898,6 +5801,45 @@ describe('mode select (HPA-765)', () => {
     expect(recolor.call(view, 4, 'saiba', 1)).toBe('saiba-4@1');
   });
 
+  it('cuts SAIBA’s En300 halves from the same fitted hit texture', () => {
+    const { view } = boot();
+    const drawImage = vi.fn();
+    const textures = view.textures as Phaser.Textures.TextureManager;
+    const create = textures.createCanvas;
+    Object.assign(textures, {
+      get: (key: string) => ({
+        getSourceImage: () => {
+          const image = Number(key.split('-')[1].split('@')[0]);
+          const size = CHARACTERS.saiba.images.find((i) => i.index === image)!;
+          return { key, width: size.width, height: size.height };
+        },
+      }),
+      createCanvas: (key: string, w: number, h: number) => {
+        const canvas = create(key, w, h)!;
+        canvas.context.drawImage = drawImage;
+        return canvas;
+      },
+    });
+    const recolor = view.recolored as (
+      image: number,
+      who: Who,
+      palette: number,
+    ) => string;
+    for (const palette of [0, 2]) {
+      for (const [image, offset] of [
+        [421, 0],
+        [363, -132],
+      ]) {
+        recolor.call(view, image, 'saiba', palette);
+        expect(drawImage).toHaveBeenLastCalledWith(
+          expect.objectContaining({ key: `saiba-47@${palette}` }),
+          offset,
+          0,
+        );
+      }
+    }
+  });
+
   it('paints fixed and generated palettes through the recolour cache', () => {
     const { view } = boot();
     type Canvas = {
@@ -4956,6 +5898,55 @@ describe('mode select (HPA-765)', () => {
       fixed & 255,
       255,
     ]);
+  });
+
+  it('colours SHUWA’s torn, guard and recoil seams with the suit outline', () => {
+    const { view } = boot();
+    const textures = view.textures as Phaser.Textures.TextureManager;
+    const create = textures.createCanvas;
+    // The first brown borders the suit. The last belongs to the lantern
+    // except on the torn En300 drawing, where every edge belongs to the suit.
+    const edges = [0x782808, 0x906018, 0x580810, 0xa81018, 0x906018];
+    const rgba = (c: number) => [c >> 16, (c >> 8) & 255, c & 255, 255];
+    let rendered: Phaser.Textures.CanvasTexture;
+    textures.get = () =>
+      ({
+        getSourceImage: () => ({ width: edges.length, height: 1 }),
+      }) as Phaser.Textures.Texture;
+    textures.createCanvas = (key, w, h) => {
+      rendered = create(key, w, h)!;
+      return rendered.putData(
+        {
+          data: new Uint8ClampedArray(edges.flatMap(rgba)),
+        } as ImageData,
+        0,
+        0,
+      );
+    };
+    const recolor = view.recolored as (
+      image: number,
+      who: Who,
+      palette: number,
+    ) => string;
+    for (let palette = 1; palette <= GENERATED_PALETTE_BASE; palette++) {
+      const mapped = (color: number) =>
+        palette === GENERATED_PALETTE_BASE
+          ? generatedColor(color, palette)
+          : CHARACTERS.shuwa.palettes.find(([c]) => c === color)![palette];
+      const outline = rgba(mapped(edges[0]));
+      recolor.call(view, 421, 'shuwa', palette);
+      expect([...rendered!.getData(0, 0, edges.length, 1).data]).toEqual(
+        edges.flatMap(() => outline),
+      );
+      for (const image of [7000, 7001, 7002, 7010, 7011, 7012, 7013]) {
+        recolor.call(view, image, 'shuwa', palette);
+        expect([...rendered!.getData(0, 0, edges.length, 1).data]).toEqual([
+          ...outline,
+          ...outline,
+          ...edges.slice(2).flatMap((c) => rgba(mapped(c))),
+        ]);
+      }
+    }
   });
 
   it("paints SHUWA's drawings in his chest lamp's colour swap (HPA-1356)", () => {
@@ -5673,7 +6664,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
   };
 
   it('carries a keyboard LONG pick through its loading screen into a B.R. match with its Z-MEGA ally', async () => {
-    // Seed 6 picks Expo Skybridge from the LONG pool (HPA-1236).
+    // Seed 6 picks Z Carrier Deck from the shared B.R. pool.
     const { scene, view, artIn, completes, finishLoad } = boot(undefined, 6);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
@@ -5699,7 +6690,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brLongBattle('ryuko', 6));
-    expect(scene.match.stage).toBe('skybridge');
+    expect(scene.match.stage).toBe('deck');
     expect(scene.match.fighters).toHaveLength(15);
     const partner = scene.match.fighters.at(-1)!;
     expect(partner.who).toBe('zmega');
@@ -5737,8 +6728,8 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toEqual(brLongBattle('ryuko', 6));
-    // The seed's stage too (HPA-1236): seed 6's Expo Skybridge again.
-    expect(second.stage).toBe('skybridge');
+    // The seed's stage too (HPA-1236): seed 6's Z Carrier Deck again.
+    expect(second.stage).toBe('deck');
     expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
     expect(second.palettes).toEqual(palettes);
@@ -5927,7 +6918,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
   };
 
   it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on its seeded stage', async () => {
-    // Seed 6 picks Z Carrier Deck from the CHAOS pool (HPA-1236).
+    // Seed 6 picks Z Carrier Deck from the shared B.R. pool.
     const { scene, view, artIn, completes, finishLoad } = boot(undefined, 6);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
@@ -5956,7 +6947,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(scene.match.battle?.type).toBe(1);
     expect(scene.match.battle?.rounds).toBe(1);
     expect(scene.match.battle?.time).toBe(0);
-    expect(scene.match.fighters).toHaveLength(49);
+    expect(scene.match.fighters).toHaveLength(51);
     expect(scene.match.fighters[0]!.who).toBe('ryuko');
     expect(
       scene.match.fighters.flatMap((f, i) => (f.present ? [i] : [])),
@@ -5984,8 +6975,8 @@ describe('mode select (HPA-770 CHAOS route)', () => {
 
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brChaosBattle('zenka', 5));
-    expect(scene.match.fighters).toHaveLength(49);
-    expect(scene.match.enemiesOfOne).toHaveLength(48);
+    expect(scene.match.fighters).toHaveLength(51);
+    expect(scene.match.enemiesOfOne).toHaveLength(50);
     expect(scene.match.fighters.slice(1).map((f) => f.who)).not.toContain(
       'zenka',
     );
@@ -5996,7 +6987,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
       scene.match.fighters.filter(
         (f, i) => i > 0 && (BOSSES as readonly Who[]).includes(f.who),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(BOSSES.length - 1);
     const bossLane = scene.match.battle!.chaos!.pairCount + 1;
     expect(bossLane).toBe(35);
     expect(
@@ -6017,7 +7008,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
     // The live battle announces its full derived count.
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(49);
     const originalLineup = first.fighters.map((f) => f.who);
     const one = first.fighters[0]!;
     const foe = first.fighters[1]!;
@@ -6028,9 +7019,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     for (let t = 0; t < 120 && !successor.present; t++) first.step();
     expect(first.fighters[1]).toBe(foe);
     expect(successor.present).toBe(true);
-    expect(first.enemiesRemaining).toBe(46);
+    expect(first.enemiesRemaining).toBe(48);
     (view.report as () => void)();
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(48);
     // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
     // the screen.
     one.hp = 0;
@@ -6050,15 +7041,15 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toBe(first.battle);
-    expect(second.fighters).toHaveLength(49);
+    expect(second.fighters).toHaveLength(51);
     expect(story.route).toBe('br-chaos');
     expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
     expect(second.palettes).toEqual(palettes);
     expect(second.fighters[1]!.hp).toBe(second.fighters[1]!.maxHp);
     expect(second.fighters[2]!.present).toBe(false);
-    expect(second.enemiesRemaining).toBe(47);
+    expect(second.enemiesRemaining).toBe(49);
     expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(49);
   });
 
   it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
@@ -6071,7 +7062,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     stepSelect(view);
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(49);
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
     (view.matchOver as () => void)();
@@ -7074,6 +8065,19 @@ describe('CHAOS pack loading', () => {
     while (brChaosBattle('ryuko', seed).slots[0]!.player !== 2) seed++;
     return seed;
   };
+  // Every non-training fighter now has a seat, but only those already
+  // needed or next in line have a pack loaded.
+  const unloaded = (match: Match, except: Who) => {
+    const who = ROSTER.find(
+      (candidate) =>
+        candidate &&
+        candidate !== except &&
+        !match.lookahead.includes(candidate) &&
+        !match.packFighters.some((f) => f.who === candidate),
+    );
+    if (!who) throw new Error('expected an unloaded fighter');
+    return who;
+  };
   const unrelated = (match: Match) => {
     const who = ROSTER.find(
       (candidate) =>
@@ -7115,14 +8119,7 @@ describe('CHAOS pack loading', () => {
     const b = chaosBoot();
     const match = b.begin();
     const summoned = unrelated(match);
-    const opponent = ROSTER.find(
-      (candidate) =>
-        candidate &&
-        candidate !== summoned &&
-        !match.lookahead.includes(candidate) &&
-        !match.fighters.some((f) => f.who === candidate),
-    );
-    if (!opponent) throw new Error('expected a second unrelated fighter');
+    const opponent = unloaded(match, summoned);
     const key = `${summoned}-sound-4`;
     (b.view.retiredSounds as Set<string>).add(key);
     const removedAudio: string[] = [];
@@ -7305,7 +8302,7 @@ describe('CHAOS pack loading', () => {
       state: 'present',
     });
     for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
     expect(b.canvasCopies).toContainEqual({
@@ -7420,14 +8417,7 @@ describe('CHAOS pack loading', () => {
     const b = chaosBoot();
     const old = b.begin();
     const first = unrelated(old);
-    const second = ROSTER.find(
-      (who) =>
-        who &&
-        who !== first &&
-        !old.lookahead.includes(who) &&
-        !old.fighters.some((f) => f.who === who),
-    );
-    if (!second) throw new Error('expected a second unrelated fighter');
+    const second = unloaded(old, first);
     b.mine.add(`court-${STAGES.court.images[0]!.index}`);
     b.startVs(['ryuko', first]);
     const next = b.startVs(['ryuko', second]);
@@ -7447,14 +8437,7 @@ describe('CHAOS pack loading', () => {
     const b = chaosBoot();
     const old = b.begin();
     const first = unrelated(old);
-    const shared = ROSTER.find(
-      (who) =>
-        who &&
-        who !== first &&
-        !old.lookahead.includes(who) &&
-        !old.fighters.some((f) => f.who === who),
-    );
-    if (!shared) throw new Error('expected a second unrelated fighter');
+    const shared = unloaded(old, first);
     b.mine.add(`court-${STAGES.court.images[0]!.index}`);
     b.startVs([first, shared]);
     b.land(first);
@@ -7473,14 +8456,7 @@ describe('CHAOS pack loading', () => {
     const b = chaosBoot();
     const old = b.begin();
     const shared = unrelated(old);
-    const held = ROSTER.find(
-      (who) =>
-        who &&
-        who !== shared &&
-        !old.lookahead.includes(who) &&
-        !old.fighters.some((f) => f.who === who),
-    );
-    if (!held) throw new Error('expected a second unrelated fighter');
+    const held = unloaded(old, shared);
     b.mine.add(`court-${STAGES.court.images[0]!.index}`);
     b.startVs([shared, held]);
     b.land(shared);
@@ -7543,14 +8519,7 @@ describe('CHAOS pack loading', () => {
     const b = chaosBoot();
     const old = b.begin();
     const first = unrelated(old);
-    const second = ROSTER.find(
-      (who) =>
-        who &&
-        who !== first &&
-        !old.lookahead.includes(who) &&
-        !old.fighters.some((f) => f.who === who),
-    );
-    if (!second) throw new Error('expected a second unrelated fighter');
+    const second = unloaded(old, first);
     b.mine.add(`court-${STAGES.court.images[0]!.index}`);
     const next = b.startVs([first, second]);
     b.land(first);
@@ -8325,7 +9294,7 @@ describe('CHAOS pack loading', () => {
   it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
     const b = chaosBoot();
     const match = b.begin();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(47);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(49);
     // A real KO drops the announced count.
     const one = match.fighters[0]!;
     const first = match.fighters[1]!;
@@ -8336,7 +9305,7 @@ describe('CHAOS pack loading', () => {
     ).knockOut(first, false);
     match.step({});
     (b.view.report as () => void)();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(48);
   });
 
   it('reports zero, then hides the count over a screen or a newer load', () => {
@@ -8402,8 +9371,8 @@ describe('CHAOS pack loading', () => {
     const match = b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 47');
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(47);
+    expect(counter().text).toBe('ENEMIES LEFT: 49');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(49);
     tinted.length = 0;
     // The 1P falls: matchOver's Continue load is itself the transition —
     // both outputs are gone before the screen even exists.
@@ -8431,7 +9400,7 @@ describe('CHAOS pack loading', () => {
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 47');
+    expect(counter().text).toBe('ENEMIES LEFT: 49');
     tinted.length = 0;
     (b.view.openTitle as () => void)();
     expect(counter().visible).toBe(false);
@@ -9297,6 +10266,28 @@ describe('achievement fact delivery (HPA-771)', () => {
   });
 });
 
+it('keeps DELTA’s BLASTER armour on both get-up reaction drawings', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  scene.reset('practice');
+  view.match = new Match('practice', false, 3, ['delta', 'ryuko']);
+  const f = scene.match.fighters[0];
+  view.paused = true;
+  f.action = 'getUp';
+  f.armour = 1;
+  for (const age of [11, 21, 22, 29]) {
+    f.age = age;
+    scene.update(0, 10);
+    // The reaction holds the planted pose through tick 21.
+    const plain = animationFrame('getUp', age < 22 ? 12 : 24, 'delta').image;
+    const twin = armourOf('delta')!.twins[plain][0];
+    const sprite = (view.sprites as Phaser.GameObjects.Image[])[0];
+    expect(sprite.texture).toContain('delta-' + twin);
+  }
+});
+
 it('draws an armour flash over its fighter and hides it under a screen', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});
@@ -9478,6 +10469,63 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     view.select = new CharacterSelect();
     update();
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
+  });
+
+  it.each([0, 1])('shows DELTA’s own portrait on VS card %i', (owner) => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['delta', 'delta']);
+    view.match = m;
+    const card = spawn(m, owner, 54 + owner, {
+      x: owner ? 640 : 0,
+      y: owner ? 450 : 270,
+      facing: owner ? -1 : 1,
+    });
+    card.screen = true;
+    card.age = 40;
+    update();
+    expect(pool('effectSprites')[m.effects.indexOf(card)]).toMatchObject({
+      visible: true,
+      texture: 'delta-419',
+      flipX: owner === 1,
+    });
+  });
+
+  it('keeps the lamp on SHUWA’s torn En300 suit in sync with his clock', () => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['shuwa', 'zenka']);
+    view.match = m;
+    const [shuwa] = m.fighters;
+    Object.assign(shuwa, { action: 'script', branch: 101, age: 230 });
+    const suit = spawn(m, 0, 102, shuwa);
+    suit.age = 0;
+    for (const [clock, ticks, suffix] of [
+      [800, 0, '@red'],
+      [800, 25, ''],
+      [1200, 50, '@dark'],
+    ] as const) {
+      shuwa.clock = clock;
+      m.ticks = ticks;
+      update();
+      expect(pool('effectSprites')[m.effects.indexOf(suit)]).toMatchObject({
+        texture: `shuwa-421${suffix}`,
+      });
+    }
+  });
+
+  it('joins both halves of SAIBA at her body scale in En300', () => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['saiba', 'zenka']);
+    view.match = m;
+    const [saiba] = m.fighters;
+    // At the cut, before the two motion records move the pieces apart.
+    Object.assign(saiba, { action: 'script', branch: 101, age: 230 });
+    const left = spawn(m, 0, 102, saiba);
+    left.age = 0;
+    update();
+    const body = pool('sprites')[0];
+    const part = pool('effectSprites')[m.effects.indexOf(left)];
+    expect(part).toMatchObject({ visible: true, y: body.y, scale: body.scale });
+    expect(part.x + 132 * part.scale).toBeCloseTo(body.x);
   });
 
   it.each(['back', 'air'])(

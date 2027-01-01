@@ -277,18 +277,23 @@ describe("DELTA's guide page (HPA-1011)", () => {
   ) as {
     commands: {
       names: Record<string, string>;
-      new: Record<string, { steps: number[] }>;
+      new: Record<string, { near: number; steps: number[] }>;
     };
     cpuStocks: Record<string, number>;
   };
   const rows = GUIDES_DATA.delta.sections.flatMap((section) => section.rows);
   const plain = (html: string) => html.replace(/<[^>]+>/g, '');
   // A command's steps as the keys the page shows: 0x3000 is any gap, the
-  // low nibble a direction (4 down, 2 forward, 6 back), 0x80 G, 0x10 H and 0x40 E.
+  // low nibble a direction (4 down, 2 forward, 6 back), 0x80 G, 0x10 H, 0x20 K and 0x40 E.
   // A direction and a button can share a step, as in the second ↓ of ↓↓G.
   const typed = (steps: number[]) => {
     const directions: Record<number, string> = { 4: '↓', 2: '→', 6: '←' };
-    const buttons: Record<number, string> = { 0x80: 'G', 0x10: 'H', 0x40: 'E' };
+    const buttons: Record<number, string> = {
+      0x80: 'G',
+      0x10: 'H',
+      0x20: 'K',
+      0x40: 'E',
+    };
     return steps
       .map(
         (step) => (directions[step & 0xf] ?? '') + (buttons[step & 0xf0] ?? ''),
@@ -297,7 +302,8 @@ describe("DELTA's guide page (HPA-1011)", () => {
   };
 
   it('lists each skill and super under its name with the keys its command steps need', () => {
-    for (const [n, { steps }] of Object.entries(spec.commands.new)) {
+    for (const [n, { near, steps }] of Object.entries(spec.commands.new)) {
+      if (!near) continue; // Double jumps are listed under movement.
       const name = spec.commands.names[n];
       const row = rows.find((r) => r.name.includes(name));
       expect(row, name).toBeDefined();
@@ -308,6 +314,7 @@ describe("DELTA's guide page (HPA-1011)", () => {
       plain(rows.find((r) => r.name === name)!.input);
     expect(input('CRASH INTRUDE')).toContain('F');
     expect(input('LANCE WALL')).toBe('hold E');
+    expect(input('SKY BREAK')).toBe('→↓→H');
   });
 
   it("charges each super the stocks his CPU's gate names, and the skills none", () => {
@@ -322,6 +329,8 @@ describe("DELTA's guide page (HPA-1011)", () => {
       'ROUND',
       'CRASH INTRUDE',
       'LANCE WALL',
+      'CROSS GUARD',
+      'FLASHBACK',
     ])
       expect(rows.find((r) => r.name === name)?.cost, name).toBe(0);
   });

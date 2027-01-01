@@ -2,22 +2,25 @@ import { exported, script } from '../animations';
 import type { ObjectKey } from '../animations';
 import { responsesOf, twinOf } from '../characters';
 import type { Container } from '../characters';
+import type { Effect, Fighter } from '../matchTypes';
 import { RESPONSE_REACTIONS, ownTimeline } from '../matchReactions';
 
 // Authored (B.R. CHAOS multi-catch): a grab catches one fighter, the nearest it
-// reaches, and the move touches only him until it ends. The original's hit test
-// gives a box every fighter it reaches that tick (0x40f0d0), and its hold ops
-// keep only the one met last (+0xdef9, `Fighter.caught`), which a one-on-one
+// reaches, and its owner's body touches only him until the move ends. The
+// original's hit test gives a box every fighter it reaches that tick
+// (0x40f0d0), and its hold ops keep only the one met last (+0xdef9, `Fighter.caught`), which a one-on-one
 // never shows; in B.R. CHAOS a grab meets several. docs/evidence.md ("A grab
 // meets one fighter") has the why, and what the rule costs.
 //
 // The contacts that stand: a move that has caught a victim (`grabbed`, the
 // fighter its owner first caught with a grab of his own body) meets no one else
-// until it ends, whatever its source (the body or an object) and whether the
-// contact is a grab or a blow. Of the rest, every contact of a source with no
+// until it ends, but for the `splash` of its objects: an explosion, a beam or a
+// missile strikes every fighter it reaches (ALPHA's SCC, GON's KUREN), unless
+// it grabs, or shocks a bystander who would wait on the move for good. Of the rest, every contact of a source with no
 // grab contact (`grabs`: its box would grab the fighter it meets if he did not
-// guard) stands, and a source that grabs keeps the one with the shortest
-// `distance` (a tie goes to the later: a source's contacts are in seat order).
+// guard) stands, and a source that grabs keeps the one on the victim, or the
+// one with the shortest `distance` (a tie goes to the later: a source's
+// contacts are in seat order).
 // The dropped contacts meet nothing, so no reaction, mark, damage or handler of
 // theirs is ever read.
 export function oneGrab<
@@ -26,17 +29,21 @@ export function oneGrab<
     target: object;
     grabs: boolean;
     grabbed: object | null;
+    splash: boolean;
   },
 >(contacts: readonly C[], distance: (contact: C) => number): C[] {
   const kept = contacts.filter(
-    (contact) => !contact.grabbed || contact.target === contact.grabbed,
+    (contact) =>
+      !contact.grabbed ||
+      contact.target === contact.grabbed ||
+      (contact.splash && !contact.grabs),
   );
   const grabbing = new Set<object>();
   for (const contact of kept) if (contact.grabs) grabbing.add(contact.source);
   const nearest = new Map<object, { contact: C; far: number }>();
   for (const contact of kept) {
     if (!grabbing.has(contact.source)) continue;
-    const far = distance(contact);
+    const far = contact.target === contact.grabbed ? -1 : distance(contact);
     const chosen = nearest.get(contact.source);
     if (!chosen || far <= chosen.far)
       nearest.set(contact.source, { contact, far });
@@ -47,6 +54,11 @@ export function oneGrab<
       nearest.get(contact.source)?.contact === contact,
   );
 }
+
+// Authored: whether an object is of the move its owner holds a victim with now,
+// not a projectile an earlier move left in flight.
+export const ofGrab = (e: Effect, owner: Fighter | undefined) =>
+  Boolean(owner?.grabbed) && e.cast === owner?.cast;
 
 // Authored (B.R. CHAOS multi-catch): a move whose hit handler (op 0x02 slot 2)
 // holds whom it met, by op 0x07 or 0x14 on +0xdef9: SUNEO's 311 strikes with

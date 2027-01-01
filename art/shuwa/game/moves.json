@@ -1177,6 +1177,73 @@
         { "draw": "p-fistup", "ticks": 14, "body": ["stand"] }
       ],
       "events": [{ "t": 0, "op": "sound", "index": 22 }]
+    },
+    "16010": {
+      "name": "ULTRA CATCH (down, forward, H): step and reach",
+      "frames": [
+        { "draw": "b-235", "ticks": 8, "body": ["stand"] },
+        { "draw": "b-236", "ticks": 22, "body": ["stand"] },
+        { "draw": "b-235", "ticks": 14, "body": ["stand"] },
+        { "draw": "idle-a", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "handler", "slot": 2, "action": 16011 },
+        { "t": 8, "op": "motion", "vx": 1000 },
+        { "t": 14, "op": "motion" },
+        { "t": 14, "op": "responses", "ids": [30, 30, 30, 30, 30, 30] },
+        { "t": 14, "op": "box", "x": 44, "y": 6, "w": 42, "h": 3, "kind": 168 },
+        { "t": 18, "op": "box" },
+        { "t": 18, "op": "variable", "index": 2 }
+      ]
+    },
+    "16011": {
+      "name": "ULTRA CATCH: lift overhead and slam",
+      "frames": [
+        { "draw": "b-236", "ticks": 7, "body": [] },
+        { "draw": "chop-1", "ticks": 7, "body": [] },
+        { "draw": "rc-263", "ticks": 16, "body": [] },
+        { "draw": "chop-1", "ticks": 4, "body": [] },
+        { "draw": "chop-2", "ticks": 4, "body": [] },
+        { "draw": "chop-3", "ticks": 14, "body": ["stand"] },
+        { "draw": "b-235", "ticks": 10, "body": ["stand"] },
+        { "draw": "idle-a", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "variable", "index": 3, "value": 30 },
+        { "t": 0, "op": "variable", "index": 2 },
+        { "t": 0, "op": "sound", "index": 25 },
+        { "t": 0, "op": "apply", "response": 30, "x": 88 },
+        { "t": 3, "op": "hold", "flags": 5, "pose": 1, "x": 88, "y": -15 },
+        { "t": 7, "op": "hold", "flags": 5, "pose": 6, "x": 113, "y": -190 },
+        { "t": 11, "op": "hold", "flags": 5, "pose": 5, "x": 103, "y": -224 },
+        { "t": 14, "op": "hold", "flags": 5, "pose": 5, "x": 65, "y": -267 },
+        { "t": 30, "op": "hold", "flags": 5, "pose": 5, "x": 105, "y": -224 },
+        { "t": 34, "op": "hold", "flags": 5, "pose": 6, "x": 144, "y": -166 },
+        { "t": 36, "op": "hold", "flags": 5, "pose": 6, "x": 155, "y": -131 },
+        {
+          "t": 38,
+          "op": "apply",
+          "flags": 1,
+          "response": 56,
+          "x": 103,
+          "y": -12
+        },
+        {
+          "t": 38,
+          "op": "power",
+          "selfPower": 5,
+          "otherLife": -40,
+          "otherPower": 5
+        },
+        {
+          "t": 38,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 6, "frames": 8 }
+        },
+        { "t": 38, "op": "variable", "index": 3 }
+      ]
     }
   }
 }

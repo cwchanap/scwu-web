@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import { animationFrame } from './animations';
+import { drawDelta, drawDeltaEffect } from './deltaEffects';
+import { drawSaiba, drawSaibaEffect } from './saibaEffects';
+import { SkillInk } from './skillInk';
 import { ART_SCALE } from './characters';
-import { FIGHTER_Z } from './matchActors';
+import { commanderHeight, FIGHTER_Z } from './matchActors';
 import { STAGE_PIERCER } from './rules/piercer';
 import { GROUND, HEIGHT, WIDTH } from './matchWorld';
 import type { Match } from './match';
@@ -24,7 +26,8 @@ export function loadSkillEffects(load: Phaser.Loader.LoaderPlugin) {
 
 // The first row is the spinning bit. The four beam frames have a blue and
 // an amber pair. The round lights occupy the central half of their cell.
-const BLUE = 7,
+const AMBER_BEAM = 5,
+  BLUE = 7,
   GOLD = 9,
   GROUND_BURST = 11;
 const ray = (f: Fighter) =>
@@ -69,19 +72,6 @@ const countGlyph = (e: Effect) =>
 const behind = depthOf(FIGHTER_Z - 2, 0),
   front = depthOf(84, 0);
 
-// CRASH INTRUDE offsets the drawing away from the fighter's position.
-// Only the launch stance and planted landing have a body at that position.
-export function inCrashFlight(f: Fighter) {
-  return (
-    f.who === 'delta' &&
-    f.action === 'script' &&
-    typeof f.branch === 'number' &&
-    f.branch >= 17030 &&
-    f.branch <= 17033 &&
-    !animationFrame(f.branch, f.age, f.who).body?.length
-  );
-}
-
 // Hide superseded lettering only on screen. Freeing the objects early would
 // change the slot order of later spawns. Simultaneous hits can share an age.
 export function olderCount(e: Effect, effects: readonly Effect[]) {
@@ -104,63 +94,6 @@ export function olderCount(e: Effect, effects: readonly Effect[]) {
   );
 }
 
-// Move the entire count by the same amount. A clipped count sits one row
-// higher so shifting it inward doesn't cover the next opponent's count.
-export function deltaCountShift(
-  e: Effect,
-  effects: readonly Effect[],
-  scroll: number,
-) {
-  const group = e.glyphOf;
-  if (group?.striker !== 'delta') return 0;
-  const { label, digits, width } = ui.combo;
-  const anchor = effects.find(
-    (other) => other.glyphOf === group && other.clip === label,
-  );
-  if (!anchor) return 0;
-  const x = anchor.x - scroll;
-  const text = animationFrame(label, e.age, 'kgt');
-  const digit = animationFrame(digits[0], e.age, 'kgt');
-  const left =
-    (width * (String(group.count).length - 1) - digit.dx) * ART_SCALE;
-  const right = (text.dx + text.width) * ART_SCALE;
-  if (x + right <= 0 || x - left >= WIDTH) return 0;
-  return Math.max(left, Math.min(WIDTH - right, x)) - x;
-}
-
-// Only the nine rapid pulses use response 406. The knockdown (340) spawns
-// some of the same particles, so use their original response, not their clip.
-export function fadeVoltekka(e: Effect, sprite: Phaser.GameObjects.Image) {
-  if (e.who !== 'delta' || e.originBranch !== 17160 || e.impact !== 406) return;
-  const peak = e.clip === 406 ? 0.8 : 0.4;
-  sprite.setAlpha(sprite.alpha * peak * Math.max(0, 1 - e.age / 13));
-}
-
-// Use the existing art on the effect's clock, including an ECHO replay.
-// JOIN's weapon spark still plays on block or miss. Only a clean contact
-// replaces the shared knockdown flash (340) with the larger green star.
-export function deltaAccent(e: Effect) {
-  if (e.who !== 'delta') return;
-  if (e.originBranch === 17014 && e.clip === 340) {
-    const pose = animationFrame(17074, Math.floor(e.age / 2), e.who);
-    return { pose, x: e.x, y: e.y, scaleX: 2.3, scaleY: 2.3, angle: 0 };
-  }
-  if (e.originBranch === 17016 && e.clip === 17075) {
-    // Turn the short slash along the floor. Keep its pivot fixed as the
-    // later frames break away and their cropped heights change.
-    const pose = animationFrame(17073, Math.floor((e.age * 3) / 4), e.who);
-    const offset = pose.dy - pose.height / 2;
-    return {
-      pose,
-      x: e.x - e.facing * (75 + offset) * ART_SCALE,
-      y: e.y + (pose.dx * 0.55 - 14) * ART_SCALE,
-      scaleX: 0.55,
-      scaleY: 1,
-      angle: (e.facing * Math.PI) / 2,
-    };
-  }
-}
-
 // All accents sample the actor's current clock. A paused or interrupted
 // move never leaves an independent tween running in the next screen.
 export class SkillEffects {
@@ -168,15 +101,21 @@ export class SkillEffects {
   private used = 0;
   private shade?: Phaser.GameObjects.Rectangle;
   private rayLines?: Phaser.GameObjects.Graphics;
-  constructor(private scene: Phaser.Scene) {}
+  private cleaverArc?: Phaser.GameObjects.Graphics;
+  private readonly ink: SkillInk;
+  constructor(private scene: Phaser.Scene) {
+    this.ink = new SkillInk(scene, this);
+  }
 
   clear() {
     this.shade?.setVisible(false).setAlpha(0);
     this.rayLines?.clear();
+    this.cleaverArc?.clear();
+    this.ink.clear();
     while (this.used) this.pool[--this.used].setVisible(false);
   }
 
-  private stamp(
+  stamp(
     frame: number,
     x: number,
     y: number,
@@ -203,7 +142,7 @@ export class SkillEffects {
       );
   }
 
-  private light(
+  light(
     frame: number,
     x: number,
     y: number,
@@ -216,7 +155,7 @@ export class SkillEffects {
   }
 
   // A low shock wave travels along the floor while the central spray fades.
-  private impact(x: number, age: number, size: number, colour: number) {
+  impact(x: number, age: number, size: number, colour: number) {
     if (age < 0 || age >= 22) return;
     const t = age / 22;
     this.stamp(
@@ -240,7 +179,7 @@ export class SkillEffects {
   }
 
   // Between the stage (12) and HUD (15+). Simultaneous rays share one shade.
-  private shadeStage(alpha: number) {
+  shadeStage(alpha: number) {
     this.shade ??= this.scene.add
       .rectangle(0, 0, WIDTH, HEIGHT, 0x060923)
       .setAlpha(0)
@@ -363,12 +302,293 @@ export class SkillEffects {
     this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
   }
 
+  // Five points converge on the armour, then fan out along the axe stroke.
+  private commander(
+    x: number,
+    y: number,
+    d: number,
+    t: number,
+    inFight: boolean,
+  ) {
+    if (t < 0 || t >= 193) return;
+    const fade = Math.min(1, t / 16, (193 - t) / 38);
+    if (!inFight) this.shadeStage(0.64 * fade);
+    if (t < 60) {
+      const height = commanderHeight(t);
+      const core = y - height - 91;
+      // A column follows the falling axe. Its target ring contracts
+      // into the landing point before the floor burst spreads outward.
+      this.stamp(AMBER_BEAM, x, core - 196, 430, 91, fade, Math.PI / 2, behind);
+      this.light(GOLD, x, core, 229, t * 0.08, fade, behind);
+      this.stamp(
+        GOLD,
+        x,
+        y - 3,
+        119 + height,
+        26 + height / 6,
+        fade,
+        0,
+        behind,
+      );
+    }
+    this.impact(x, t - 60, 270, GOLD);
+    if (t >= 60 && t < 86) {
+      const shock = (t - 60) / 26;
+      this.stamp(GROUND_BURST, x, y, 364 + 192 * shock, 184, 1 - shock);
+      this.stamp(AMBER_BEAM, x, y - 12, 444, 60 * (1 - shock), 1 - shock);
+    }
+    const release = Math.max(0, (t - 148) / 45);
+    const radius = 121 * Math.min(1, Math.max(0, t - 60) / 30) + 185 * release;
+    // Frame the raised axe and keep the outer points inside the stage.
+    const cx = x + 23 * d;
+    const cy = y - 133;
+    for (let i = 0; i < 5; i++) {
+      const fall = Math.max(0, (60 - t) / (60 - i * 5));
+      if (fall > 1) continue;
+      const theta = i * Math.PI * 0.4 + (t - 60) * 0.023;
+      const px = cx + d * (radius * Math.sin(theta) + fall * (i - 2) * 82);
+      const py = cy - radius * Math.cos(theta) - 350 * fall * fall;
+      const size = 38 + 15 * Math.sin(i + 0.14 * t);
+      this.light(GOLD + 1, px, py, size, theta, fade, behind);
+      this.stamp(GOLD + 1, px, py, 130, 9, fade, theta, behind);
+      if (fall > 0)
+        this.stamp(AMBER_BEAM, px, py - 55, 110, 13, fade, Math.PI / 2, behind);
+      else if (radius > 0 && release < 0.5) {
+        // Connect every second light. The beam bisects the two radii.
+        const step = (2 * Math.PI) / 5;
+        const angle = theta + step;
+        const mid = radius * Math.cos(step);
+        this.stamp(
+          AMBER_BEAM,
+          cx + d * mid * Math.sin(angle),
+          cy - mid * Math.cos(angle),
+          2 * radius * Math.sin(step),
+          9,
+          0.76 * (1 - release * 2),
+          d * angle,
+          behind,
+        );
+      }
+    }
+    const shine = 1 - Math.abs(t - 99) / 16;
+    if (shine > 0) {
+      this.stamp(GOLD + 1, x + 45 * d, y - 143, 330, 9, shine);
+      this.light(GOLD + 1, x + 45 * d, y - 143, 34, 0, shine);
+    }
+    if (t >= 144) this.skyCleaver(x, y, d, t - 140);
+  }
+
+  // Trace the swing until a clean hit hands it off to the wider crescent.
+  private skyCleaver(x: number, y: number, d: number, t: number) {
+    if (t < 4 || t >= 24) return;
+    const head = Math.min(1, (t - 4) / 10);
+    const fade = Math.min(1, (24 - t) / 10);
+    const point = (p: number) => {
+      const angle = 1.24 - 2.85 * p;
+      return [
+        x + d * (38 + 123 * Math.cos(angle)),
+        y - 123 + 115 * Math.sin(angle),
+      ];
+    };
+    const [tipX, tipY] = point(head);
+    this.light(GOLD + 1, tipX, tipY, 56 * fade, -d * head, fade);
+    for (let i = 0; i < 12; i++) {
+      const p = head - i / 14;
+      if (p <= 0) break;
+      const [ax, ay] = point(p);
+      const [bx, by] = point(Math.max(0, p - 1 / 14));
+      const k = fade * (1 - i / 12);
+      this.stamp(
+        5,
+        (ax + bx) / 2,
+        (ay + by) / 2,
+        45,
+        9 + 29 * k,
+        k,
+        Math.atan2(ay - by, ax - bx),
+      );
+    }
+  }
+
+  // Follow the confirmed swing through hit-stop (negative ticks) and the
+  // launch. A solid edge stays readable against bright additive hit sparks.
+  private skyCleaverArc(x: number, y: number, d: number, t: number) {
+    if (t >= 19) return;
+    const lift = Math.max(0, t) / 19;
+    const sweep = Math.max(0, Math.min(1, 1 + t / 33));
+    const fade = 1 - lift * lift;
+    this.shadeStage(0.48 * fade);
+    const arc = (this.cleaverArc ??= this.scene.add.graphics().setDepth(front));
+    const start = 1.41 - lift * 2.4;
+    // Start above the trail's highest point even on a late hit.
+    const end = -0.5 - sweep * 0.65 - Math.min(1, lift * 2) * 0.89;
+    const band = (radius: number, width: number, colour: number) => {
+      arc.fillStyle(colour, fade).beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const p = i <= 24 ? i / 24 : (48 - i) / 24;
+        const angle = start + (end - start) * p;
+        const r = radius + (i <= 24 ? width : -width) * Math.sin(p * Math.PI);
+        const px = (x + d * (27 + r * Math.cos(angle))) * ART_SCALE;
+        const py = GROUND + (y - 168 + r * Math.sin(angle)) * ART_SCALE;
+        if (i === 0) arc.moveTo(px, py);
+        else arc.lineTo(px, py);
+      }
+      arc.closePath().fillPath();
+    };
+    band(160, 25, 0x651346);
+    band(160, 22, 0xff5418);
+    band(163, 16, 0xffc322);
+    band(166, 10, 0xfffee0);
+    band(197, 3, 0xffce35);
+  }
+
+  // The contact spark keeps ticking while the fighters freeze. Anchor the
+  // cut at the overlap and fan five sparks up along the launch.
+  private skyCleaverHit(e: Effect) {
+    const x = e.x / ART_SCALE,
+      y = e.y / ART_SCALE,
+      d = e.facing;
+    const p = e.age / 21;
+    const fade = 1 - p;
+    const spread = 1 - fade * fade;
+    const flash = 1 - e.age / 17;
+    this.light(GOLD, x, y, 94 + 214 * spread, d * p, fade);
+    if (flash > 0) {
+      this.light(GOLD + 1, x, y, 132 * flash, -d * 0.28, flash);
+      this.stamp(GOLD + 1, x, y, 596, 44 * flash, flash, -d * 1.1);
+    }
+    for (let i = -2; i <= 2; i++) {
+      const angle = -1.3 + i * 0.48;
+      const radius = (i % 2 ? 165 : 224) * spread + 16;
+      const sx = x + d * radius * Math.cos(angle);
+      const sy = y + radius * Math.sin(angle) + 26 * p * p;
+      this.stamp(GOLD + 1, sx, sy, 260 * fade, 25, fade, d * angle);
+      this.light(GOLD + 1, sx, sy, 48 * fade, d * p, fade);
+    }
+  }
+
+  // The axe gathers the five points after the cross-through. On a KO the
+  // actors stop on contact, but the round clock keeps drawing the seal.
+  private cometCut(f: Fighter, match: Match) {
+    const t = f.age;
+    if (t < 62 || t > 71) return;
+    const d = f.facing;
+    const x = f.x / ART_SCALE + 79 * d,
+      y = f.y / ART_SCALE - 127;
+    const impact = t >= 70;
+    const ko = impact && f.grabbed?.hp === 0 ? match.endingTicks : 0;
+    const k = Math.min(1, (t - 62) / 8);
+    const radius = ko ? 185 + 35 * Math.sin(ko * 0.065) : 180 * (1 - k);
+    this.shadeStage(0.87);
+    this.light(
+      GOLD,
+      x,
+      y,
+      100 + radius * 1.7,
+      d * (k + ko * 0.025),
+      0.8,
+      behind,
+    );
+    for (let i = 0; i < 5; i++) {
+      const angle = (2 * Math.PI * i) / 5 - Math.PI / 2 + d * (k - 1);
+      const px = x + Math.cos(angle) * radius;
+      const py = y + Math.sin(angle) * radius;
+      if (ko) {
+        // Join every second point, tracing one edge at a time.
+        const edge = Math.min(1, Math.max(0, (ko - ((i * 3) % 5) * 4) / 6));
+        const a = angle + (4 * Math.PI) / 5;
+        const dx = (x + Math.cos(a) * radius - px) * edge;
+        const dy = (y + Math.sin(a) * radius - py) * edge;
+        this.stamp(
+          5,
+          px + dx / 2,
+          py + dy / 2,
+          Math.hypot(dx, dy),
+          22,
+          0.95,
+          Math.atan2(dy, dx),
+          behind,
+        );
+      }
+      if (radius > 0) this.light(GOLD + 1, px, py, 46, angle, 0.95);
+    }
+    if (impact) {
+      this.stamp(GOLD + 1, x, y, 750, 48, 0.9, -d * 0.98);
+      this.light(GOLD + 1, x, y, 170, 0, 0.95);
+    }
+  }
+
+  // Object 18112 owns both the six live ticks and the fading shockwave.
+  // The star follows the axe. The ground wave spreads equally from his feet.
+  private cometBurst(e: Effect, star: Phaser.GameObjects.Image) {
+    const t = e.age;
+    const x = e.x / ART_SCALE,
+      y = e.y / ART_SCALE;
+    const rise = 1 - Math.pow(1 - Math.min(1, t / 12), 3);
+    const fade = Math.min(1, (48 - t) / 30);
+    const cx = x + e.facing * 55,
+      cy = y - 120 - 48 * rise;
+    this.shadeStage(0.82 * fade);
+    star
+      .setOrigin(0.5)
+      .setPosition(cx * ART_SCALE, GROUND + cy * ART_SCALE)
+      .setDepth(behind)
+      .setScale((0.4 + rise + t * 0.003) * ART_SCALE)
+      .setRotation(e.facing * (rise - 1) * 0.6);
+    this.light(
+      GOLD,
+      cx,
+      cy,
+      165 + 330 * rise,
+      -e.facing * t * 0.06,
+      fade,
+      behind,
+    );
+    if (t < 16) {
+      this.light(GOLD + 1, cx, cy, 160 + 15 * t, t * 0.08, 1 - t / 16);
+      this.stamp(GOLD + 1, cx, cy, 900, 52, 1 - t / 16, -e.facing * 0.98);
+    }
+    const reach = WIDTH / (2 * ART_SCALE);
+    const radius = reach * Math.min(1, (t + 1) / 6);
+    this.stamp(GOLD, x, y - 8, radius * 4.3, 64 + 3 * t, fade, 0, behind);
+    for (const side of [-1, 1]) {
+      const edge = x + side * radius;
+      this.stamp(GROUND_BURST, edge, y - 12, 176, 120 * fade, fade, 0, behind);
+      this.light(GOLD + 1, edge, y - 14, 76 * fade, side * t * 0.09, fade);
+    }
+    // Five hot fragments arc up and out, leaving tapered streaks.
+    for (let i = -2; i <= 2; i++) {
+      const vx = i * 3.4;
+      const vy = -16 + Math.abs(i) * 4;
+      const px = cx + t * vx,
+        py = cy + t * (vy + t * 0.14);
+      this.stamp(
+        GOLD + 1,
+        px,
+        py,
+        200 * fade,
+        17,
+        fade,
+        Math.atan2(vy + t * 0.28, vx),
+      );
+      this.light(GOLD + 1, px, py, 42 * fade, i + t * 0.1, fade);
+    }
+  }
+
   private fighter(f: Fighter, match: Match) {
     const x = f.x / ART_SCALE,
       y = f.y / ART_SCALE,
       d = f.facing,
       t = f.age;
-    if (f.who === 'shuwa') {
+    if (f.who === 'fivetimes') {
+      if (f.branch === 18130) this.commander(x, y, d, t, match.roundActive);
+      else if (f.branch === 18091) this.cometCut(f, match);
+      else if (f.branch === 18110) this.skyCleaver(x, y, d, t);
+      // The planted arc spawns on the first tick after hit-stop and draws
+      // from the next tick, so it can finish even if he jumps to chase.
+      else if (f.branch === 18111 && t <= 1)
+        this.skyCleaverArc(x, y, d, t - f.hitStop);
+    } else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.
         const charge = t + (f.branch === 265 || f.branch === 279 ? 10 : 0);
@@ -382,6 +602,23 @@ export class SkillEffects {
           );
       }
       switch (f.branch) {
+        case 16011: {
+          // ULTRA CATCH: light gathers between the raised hands, then bursts at the slam.
+          const { colour, power } = flashLight(match, f);
+          if (t >= 14 && t < 30) {
+            const charge = (t - 14) / 16;
+            this.light(
+              colour,
+              x,
+              y - 233,
+              36 + 64 * charge,
+              d * t * 0.15,
+              power,
+            );
+          }
+          this.impact(x + 103 * d, t - 38, 156 * power, colour);
+          break;
+        }
         case 16000: {
           // FLASH BEAM
           const { colour, power } = flashLight(match, f);
@@ -698,14 +935,10 @@ export class SkillEffects {
         break;
       }
       case 233:
-      case 12269:
         this.light(BLUE, x + 30 * d, y, 86, d * t * 0.18, 0.9);
         break;
       case 227: // ULTRA SLASH
         this.light(BLUE, x + d * 58, y, 100, d * t * 0.14, 0.74);
-        break;
-      case 12263: // BARRIER
-        this.stamp(BLUE, x + 63 * d, y, 176, 175, 0.85);
         break;
     }
   }
@@ -935,8 +1168,23 @@ export class SkillEffects {
     this.clear();
     if (!this.scene.textures.exists(SKILL_SHEET)) return;
     const { fighters, effects } = match;
-    if (!fighters.some((f) => f.who === 'shuwa' || f.who === 'toppa')) return;
-    for (const f of fighters) if (f.present && f.shown) this.fighter(f, match);
+    if (
+      !fighters.some(
+        (f) =>
+          f.who === 'shuwa' ||
+          f.who === 'toppa' ||
+          f.who === 'fivetimes' ||
+          f.who === 'saiba' ||
+          f.who === 'delta',
+      )
+    )
+      return;
+    for (const f of fighters) {
+      if (!f.present || !f.shown) continue;
+      if (f.who === 'saiba') drawSaiba(this.ink, f);
+      else if (f.who === 'delta') drawDelta(this.ink, f);
+      else this.fighter(f, match);
+    }
     // Each count spawns a label and digits at the same age. Keep the newest
     // group together through rapid supers and TOPPA's chained skills.
     const rapid =
@@ -956,7 +1204,7 @@ export class SkillEffects {
       });
     effects.forEach((e, i) => {
       const sprite = sprites[i];
-      if (!sprite.visible || e.screen || e.age < 0) return;
+      if (!sprite?.visible || e.screen || e.age < 0) return;
       if (singleCount && countGlyph(e)) {
         if (e.age > newest) sprite.setVisible(false);
         else if (rapid) sprite.y -= 96 * ART_SCALE;
@@ -969,8 +1217,43 @@ export class SkillEffects {
         // they obscure the launch and the next contact.
         sprite.setAlpha(sprite.alpha * Math.max(0, 0.6 - e.age / 24));
       }
-      if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
+      if (e.who === 'saiba') drawSaibaEffect(this.ink, e, sprite);
+      else if (e.who === 'delta') drawDeltaEffect(this.ink, e, sprite, owner);
+      else if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
+      else if (e.who === 'fivetimes') {
+        if (e.clip === 18113) {
+          sprite.setVisible(false);
+          this.skyCleaverArc(
+            e.x / ART_SCALE,
+            e.y / ART_SCALE,
+            e.facing,
+            e.age + 2,
+          );
+          return;
+        }
+        if (
+          e.originBranch === 18110 &&
+          e.spark &&
+          !e.spark.blocked &&
+          e.clip === e.impact
+        ) {
+          sprite.setVisible(false);
+          this.skyCleaverHit(e);
+          return;
+        }
+        // SB stacks dozens of additive explosions and contact sparks.
+        // Keep the first flash of each hit, then let the fighter show through.
+        if (e.clip === 18112) this.cometBurst(e, sprite);
+        else if (e.originBranch === 238 && e.clip === 324)
+          sprite.setAlpha(sprite.alpha * 0.14);
+        else if (
+          e.spark &&
+          Number(e.originBranch) >= 240 &&
+          Number(e.originBranch) <= 246
+        )
+          sprite.setAlpha(sprite.alpha * Math.max(0, 0.35 - e.age / 30));
+      }
     });
   }
 }

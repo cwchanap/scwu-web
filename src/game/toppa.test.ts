@@ -124,9 +124,13 @@ function victim(input: (t: number) => Input, ticks = 400) {
 }
 
 describe('TOPPA (authored, donor CHUNG)', () => {
-  it("takes spec.json's 440 life, three stocks and chip 20", () => {
+  it("takes spec.json's 440 life, three stocks, chip 20 and 35% desperation cut", () => {
     expect(lifeOf('toppa')).toBe(440);
-    expect(CHARACTERS.toppa).toMatchObject({ stocks: 3, chip: 20 });
+    expect(CHARACTERS.toppa).toMatchObject({
+      stocks: 3,
+      chip: 20,
+      scale: 65,
+    });
     expect(duel('toppa').f).toMatchObject({ who: 'toppa', hp: 440 });
   });
 
@@ -792,7 +796,11 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       new URL('../../art/toppa/game/spec.json', import.meta.url),
       'utf8',
     ),
-  ) as { sounds: Record<string, string>; cues: { clip: string }[] };
+  ) as {
+    sounds: Record<string, string>;
+    cues: { clip: string }[];
+    hitImpact: { flinches: string[] };
+  };
   const SOUNDS = new URL('../../art/toppa/game/sound/', import.meta.url);
   const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
   const published = new Map(
@@ -823,7 +831,10 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       clip.replace('.wav', ''),
     ]),
   );
-  for (const { clip } of spec.cues) {
+  for (const clip of [
+    ...spec.cues.map((c) => c.clip),
+    ...spec.hitImpact.flinches,
+  ]) {
     const name = clip.replace('.wav', '');
     if (![...names.values()].includes(name))
       names.set(
@@ -852,10 +863,10 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     }
   });
 
-  it('has every one of her 40 clips behind one of her sounds, each packed once, published as her own', () => {
-    expect(clips).toHaveLength(40);
+  it('has every one of her 43 clips behind one of her sounds, each packed once, published as her own', () => {
+    expect(clips).toHaveLength(43);
     // No two clips are one file, which `names` would not tell apart.
-    expect(clipOf.size).toBe(40);
+    expect(clipOf.size).toBe(43);
     expect([...new Set(names.values())].sort()).toEqual(clips.sort());
     // `sounds` puts each clip it names on every number it maps; a clip only
     // the cues name has one number of its own. A cue adds no second copy of a
@@ -1283,12 +1294,18 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(heard([], punches, { gap: 80, ticks: 200 }).played).toEqual([
       'voice-flinch',
+      'helmet-tok',
+      'voice-flinch-alt',
+      'helmet-tok',
       'voice-flinch',
-      'voice-flinch',
+      'helmet-tok',
       'voice-hit',
+      'wrench-clank',
+      'helmet-tok',
     ]);
     expect(heard([], punches, { gap: 80, ticks: 200, hp: 5 }).played).toEqual([
       'voice-ko',
+      'wrench-drop',
     ]);
     for (const [clip, actions] of [
       ['voice-flinch', ['hit', 'airHit', 'jumpHit']],
