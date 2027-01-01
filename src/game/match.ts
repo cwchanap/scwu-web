@@ -4126,7 +4126,7 @@ export class Match {
     // With no target it clears its history and enters nothing (0x4112a1).
     // Authored (SCWU-81): the CPU's entries may ask of the match the marks
     // closing, lamp and low-life line (rules/needs.ts), read only when one does.
-    const choice = f.target
+    const input = (this.inputs[i] = f.target
       ? this.cpus[i]!.input(f, f.target, () => ({
           closing: marksClosing(this.effects, i),
           dark: lampState(this, f) === 'dark',
@@ -4145,10 +4145,7 @@ export class Match {
                 this.hostile(i, j),
             ),
         }))
-      : {};
-    // Still advance the CPU's random sequence for the following round.
-    // At zero life an instant attack must not fire before the result is read.
-    const input = (this.inputs[i] = f.hp > 0 ? choice : {});
+      : {});
     this.record(i, input, true);
     return input;
   }
@@ -4224,7 +4221,9 @@ export class Match {
     // (rules/phase.ts, phaseDue): a command he made on the tick of the blow
     // that made him due, which that blow knocked him out of, would else come
     // out as his reaction ends, safe, and no hit could stop it.
-    if (phaseDue(f)) return false;
+    // A B.R. knockout is final. A downed seat can still step before the
+    // result is read, but must not start a new attack such as VOLTEKKA.
+    if (phaseDue(f) || (this.br && f.downed)) return false;
     const found = scan(
       history,
       {
