@@ -248,6 +248,10 @@ export function drawSaibaEffect(
     t = e.age,
     d = e.facing;
   switch (e.clip) {
+    case 371:
+    case 374:
+      ink.shadeCast(t);
+      break;
     case 19112:
     case 19113: {
       // KURO and SHIRO close from opposite heights.
@@ -340,6 +344,7 @@ export function drawSaibaEffect(
         cy = y + dy;
       sprite.x += dx * ART_SCALE;
       sprite.y += dy * ART_SCALE;
+      // Start ball-3 at 66% (144 px) to match ball-2's 146 px charge.
       const scale = 1 - 0.34 * remaining;
       const radius = 109 * scale;
       if (t < 14) sprite.setDepth(backdrop);

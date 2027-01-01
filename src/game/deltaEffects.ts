@@ -1090,6 +1090,14 @@ export function drawDeltaEffect(
     y = e.y / ART_SCALE,
     t = e.age;
   switch (e.clip) {
+    case 371:
+      if (
+        e.originBranch === 17110 ||
+        e.originBranch === 17170 ||
+        e.originBranch === 17180
+      )
+        ink.shadeCast(t);
+      break;
     case 17111:
     case 17112:
     case 17113:

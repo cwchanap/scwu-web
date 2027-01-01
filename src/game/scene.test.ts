@@ -679,12 +679,17 @@ describe('SAIBA and DELTA skills', () => {
       const active = shot(19142, 14);
       expect(charge.sprite.depth).toBe(depthOf(16, 0));
       expect(active.sprite.depth).not.toBe(depthOf(16, 0));
-      expect(charge.sprite.scale).toBeLessThan(active.sprite.scale);
-      for (const t of [0, 7, 14, 21]) {
+      for (const [t, scale] of [
+        [0, 0.66],
+        [7, 0.83],
+        [14, 1],
+        [21, 1],
+      ]) {
         const fraction = Math.max(0, 1 - t / 14);
         const x = 480 + dir * 128 * fraction,
           y = -120 + 99 * fraction;
         const { sprite, lights } = shot(19142, t);
+        expect(sprite.scale).toBeCloseTo(scale * ART_SCALE);
         expect(sprite).toMatchObject({ x: x * ART_SCALE, y: y * ART_SCALE });
         expect(lights).toContainEqual([x, y]);
       }
@@ -774,7 +779,9 @@ describe('SAIBA and DELTA skills', () => {
   );
 
   it.each([
+    [0, 371, 17110],
     [0, 371, 17170],
+    [0, 371, 17180],
     [1, 371, 19030],
     [1, 374, 19050],
   ] as const)(
