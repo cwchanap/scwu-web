@@ -433,6 +433,7 @@ export class Match {
   wins: [number, number] = [0, 0];
   effects: Effect[] = [];
   private flurries: Flurry[] = [];
+  private pinBlasts = new Map<string, number>();
   // The stage's objects, which step with the others by priority.
   layers: Effect[];
   // Deleted objects, whose slots (state 1, 0x40e505) stay taken until their
@@ -1023,6 +1024,7 @@ export class Match {
     this.endingTicks = 0;
     this.roundTicks = 0;
     this.flurries = [];
+    this.pinBlasts.clear();
     this.effects = [];
     this.freeing = [];
     this.kgt = [];
@@ -5841,6 +5843,17 @@ export class Match {
       // response is read, its objects' contacts too.
       if (f.contact && !echoed && !splashes.has(contact)) f.contact = 2;
       if (error) continue;
+      // PIN 5's five grenades are one cast: at most two hit one fighter.
+      if (
+        'clip' in source &&
+        source.clip === 18081 &&
+        source.cast !== undefined
+      ) {
+        const key = `${source.owner}:${source.cast}:${this.fighters.indexOf(target)}`;
+        const hits = this.pinBlasts.get(key) ?? 0;
+        if (hits >= 2) continue;
+        this.pinBlasts.set(key, hits + 1);
+      }
       if (!reaction && !timeline) {
         // Authored (HPA-1357): a giant keeps facing where he faces, and so
         // does a walking guard (HPA-1009).
