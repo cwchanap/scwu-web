@@ -2337,14 +2337,14 @@ describe("DELTA's authored export", () => {
     ).toBe('spacenight');
   });
 
-  it('takes his life, stocks, guard chip and desperation share from the spec: 550, five, 40 and 20%', () => {
-    expect(spec.stats).toEqual({ life: 550, stocks: 5, chip: 40, scale: 20 });
+  it('takes his life, stocks, guard chip and desperation share from the spec: 550, five, 40 and 25%', () => {
+    expect(spec.stats).toEqual({ life: 550, stocks: 5, chip: 40, scale: 25 });
     expect([
       exported.life,
       exported.stocks,
       exported.chip,
       exported.scale,
-    ]).toEqual([550, 5, 40, 20]);
+    ]).toEqual([550, 5, 40, 25]);
   });
 
   // His own scripts replace RYUKO's under the same key, or sit under a key her
