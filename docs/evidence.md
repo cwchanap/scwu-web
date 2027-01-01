@@ -1146,7 +1146,7 @@ Responses 46 and 47 share the same pictures. The victim holds for 228 ticks, spa
 
 ## SAIBA and DELTA skills and KO voices (authored)
 
-- `saibaDeltaEffects.ts` draws on the existing fighter, projectile and spark clocks. The accents clear on each draw. Hit-stop holds the relevant pose, and the renderer leaves collision boxes, damage, stocks and recovery alone.
+- `saibaEffects.ts` and `deltaEffects.ts` draw on the existing fighter, projectile and spark clocks using the shared layers in `skillInk.ts`. The accents clear on each draw. Hit-stop holds the relevant pose, and the renderer leaves collision boxes, damage, stocks and recovery alone.
 - SAIBA scatters feathers on ADVENT and sends a gold wave along the ground as she lands. KURO and SHIRO strike from opposite heights. FEAR NOT sends a ring along the floor. CYFLASH trails rings and AKASHIC BUSTER’s firebird grows and streams light as she follows it into the dive.
 - COSMO NOVA gathers overhead, then grows to its full size as its box activates at age 14. The leading contact spark carries the burst after the shot disappears. SANCTUS widens its three pillars and gathers light above her for the launch at tick 161.
 - DELTA leaves two trailing poses on both passes of CRASH INTRUDE and scatters shards on landing. FULL RECALL starts the orbit on the casting pose, then follows the remaining time and lit shard count. PAYBACK pulls the shards in and leaves a lance trail. The crystal burst starts four ticks after a clean hit.

@@ -134,7 +134,7 @@ Sound 22, the flash that opens each of his supers, is an effect, as in SHUWA's t
 
 Choices to know:
 
-- **Entrance.** His own line plays before the walk into ECHO. The spec still silences the donor’s name call (45).
+- **Entrance.** DELTA says “忘れない。” before the armored projection dives lance first. The spec still silences the donor’s name call (45).
 - **Refused supers** keep the short grunt on sound 1.
 - **ECHO's afterimage has no voice.** It repeats the move's scripts, sounds included, so it would shout the chain again and its first shout would cut off the call of the ECHO that made it. `match.ts` drops the sound events of a voice line from an afterimage (`isVoiceSound`); the lance clips still play.
 - **A call is one cue,** on the tick of the move that begins it, and never on its parts (a chain's blows each have their own shout, as a chain's lance clips are).
