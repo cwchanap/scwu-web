@@ -301,6 +301,19 @@ describe("DELTA's guide page (HPA-1011)", () => {
       .join('');
   };
 
+  it.each(['delta', 'saiba'] as const)(
+    'lists damage for every %s special and super, including utility moves',
+    (who) => {
+      for (const title of ['Specials', 'Supers & system']) {
+        const section = GUIDES_DATA[who].sections.find(
+          (s) => s.title === title,
+        )!;
+        for (const row of section.rows)
+          expect(row.damage, row.name).toMatch(/^[0-9]/);
+      }
+    },
+  );
+
   it('lists each skill and super under its name with the keys its command steps need', () => {
     for (const [n, { near, steps }] of Object.entries(spec.commands.new)) {
       if (!near) continue; // Double jumps are listed under movement.

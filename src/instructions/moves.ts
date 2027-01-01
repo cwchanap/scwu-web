@@ -40,7 +40,13 @@ export interface FighterGuide {
     // with it (the mockup's only two note shapes).
     note: string;
     cost: boolean; // the section's table has a Cost column
-    rows: { name: string; input: string; desc: string; cost: number }[];
+    rows: {
+      name: string;
+      input: string;
+      desc: string;
+      cost: number;
+      damage?: string;
+    }[];
   }[];
 }
 
@@ -5538,6 +5544,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Punch chain',
+            damage: '22 + 22 + 36 = 80',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
             desc: 'THRUST with the whole lance, OTHER TIP, then OVERHEAD SLAM, which ends the chain and knocks down, and a crouching guard does not stop it. Tap again once THRUST hits or is blocked, then again as OTHER TIP strikes; <kbd>H</kbd> takes the kick chain’s next step instead. Both opening thrusts are invincible for their first 0.1 seconds.',
@@ -5545,6 +5552,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Kick chain',
+            damage: '10 + 10 + 16 = 36',
             input:
               '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
             desc: 'LOW CUT, HIGH CUT with the lance split in two, then SMALL JOIN, which ends the chain. The cuts are quick but short. Tap again once LOW CUT hits or is blocked, then again as HIGH CUT lands.',
@@ -5552,6 +5560,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Crouch punch / kick',
+            damage: '20 / 24',
             input:
               '<span class="motion">↓</span><kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
             desc: 'BUTT-END JAB, a heavy low hit. LOW SWEEP knocks them down.',
@@ -5559,12 +5568,14 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Air punch / kick',
+            damage: '16 / 14',
             input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
             desc: 'DOWNWARD THRUST stabs the lance down. SCISSOR shows both halves, but only the front blade hits. An air dash or a double jump changes both.',
             cost: 0,
           },
           {
             name: 'Hit Up <em>+ chase</em>',
+            damage: '15',
             input:
               '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
             desc: 'VAULT, a leap off the planted lance that launches. Press Jump near the end of the impact pause to chase into the air.',
@@ -5572,6 +5583,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Chuck',
+            damage: '36',
             input: '<kbd>J</kbd> close',
             desc: 'PRY: a grab, even through guard, that levers the opponent over his head so they land behind him.',
             cost: 0,
@@ -5585,6 +5597,7 @@ export const GUIDES_DATA = {
         rows: [
           {
             name: 'LUNGE · SPLIT · JOIN',
+            damage: '26 + 24 + 42 = 92',
             input:
               '<span class="motion">↓→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
             desc: 'A thrust as he steps in, a cross cut with the lance in two halves, then the halves joined into one thrust that knocks down. Tap again after each hit or block; a miss ends the chain. A blocked JOIN sticks the lance and leaves him open for 0.6 seconds. A guard takes chip from all three.',
@@ -5592,18 +5605,21 @@ export const GUIDES_DATA = {
           },
           {
             name: 'REAP',
+            damage: '40',
             input: '<span class="motion">↓←</span><kbd>H</kbd>',
             desc: 'Press H while holding back to slide forward and sweep the legs with the split lance. A standing guard gets knocked down. Block low to take chip damage and create space. The pushback puts you out of jab range.',
             cost: 0,
           },
           {
             name: 'ROUND',
+            damage: '42',
             input: '<span class="motion">↓↓</span><kbd>G</kbd>',
             desc: 'Tap down twice and press G while holding the second down to spin immediately. The lance knocks down enemies on both sides. A block leaves you open for 0.5 seconds.',
             cost: 0,
           },
           {
             name: 'PASS · BACK · ROUND',
+            damage: '24 + 28 + 42 = 94',
             input:
               '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
             desc: 'A low thrust as he steps in, then BACK carries him through the opponent and stabs backward: the guard held before no longer stops it. ROUND spins and strikes both sides and knocks down. Tap again after each hit or block; a miss ends the chain. A blocked ROUND leaves him open for 0.5 seconds.',
@@ -5611,6 +5627,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'CRASH INTRUDE',
+            damage: '40 + 40 + 60 = 140',
             input:
               '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
             desc: 'He leaps off the screen. A green lane line shows 0.5 seconds before each pass: across the screen at standing height (a duck misses it), along the floor (a jump misses it), then a dive onto the spot where the opponent stood, which knocks down. Press H for each next pass. He cannot be hit off screen and lands open for 0.33 seconds.',
@@ -5618,12 +5635,14 @@ export const GUIDES_DATA = {
           },
           {
             name: 'CROSS GUARD',
+            damage: '45',
             input: '<span class="motion">→↓←</span><kbd>H</kbd>',
             desc: 'Delta crosses his blades for 0.24 seconds. A melee strike triggers an immediate counter for 45 damage and knockdown. No stock or shards needed. Throws and shots get through. A miss leaves him open for 0.28 seconds.',
             cost: 0,
           },
           {
             name: 'LANCE WALL',
+            damage: '0',
             input: 'hold <kbd>E</kbd>',
             desc: 'The lance spins in front of him, up after 0.1 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any blockable strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
             cost: 0,
@@ -5637,42 +5656,49 @@ export const GUIDES_DATA = {
         rows: [
           {
             name: 'SKY BREAK',
+            damage: '8 × 20 = 160',
             input: '<span class="motion">→↓→</span><kbd>H</kbd>',
-            desc: 'Press H with or just after the final → to spend one stock and brace for 0.6 seconds. A melee strike triggers a five-second invincible counter. A thrust, launch, three aerial cuts and a dive deal 90 damage in six hits and knock down. Throws and shots get through. A miss leaves him open for 0.32 seconds.',
+            desc: 'Press H with or just after the final → to spend one stock and brace for 0.6 seconds. A melee strike triggers a five-second invincible counter. A thrust and launch lead into three aerial cuts, two crystal strikes and a diving knockdown. Throws and shots get through. A miss leaves him open for 0.32 seconds.',
             cost: 1,
           },
           {
             name: 'VOLTEKKA',
+            damage: '15 × 10 = 150',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'Fires immediately across the screen. Five hits deal 130 damage and knock down. Block standing or crouching to take 10 per hit. Delta is invulnerable during the beam and for 0.15 seconds afterward.',
+            desc: 'Fires immediately across the screen. The last hit knocks down. Block standing or crouching to take 4 per hit. Delta is invulnerable during the beam and for 0.15 seconds afterward.',
             cost: 1,
           },
           {
             name: 'FLASHBACK',
+            damage: '1–3 × 50 = 50–150',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
             desc: 'Spend learned shards instead of stock. Delta turns and dashes through the opponent once per learned shard, up to three times. Each cut deals 50 damage or 20 on guard. The shards burn when the move ends.',
             cost: 0,
           },
           {
             name: 'FULL RECALL',
+            damage: '150 → 400 (+50)',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL and other supers are disabled. PAYBACK deals 140 plus 25 per catch, up to 215. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
+            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL and other supers are disabled. Each melee counter deals 45 and adds 50 to PAYBACK. The finisher starts at 150 and caps at 400. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
             cost: 3,
           },
           {
             name: 'BLASTER VOLTEKKA',
+            damage: '30 × 10 = 300',
             input: '<span class="motion">↓←↓→</span><kbd>G</kbd>',
-            desc: 'BLASTER only: outside it the command does nothing. He rises for 1.2 seconds, then beams in every direction: ten hits, 300 in all, missing only a fighter right at his feet. A guard takes 12 a hit. He cannot be hit while he rises or fires, and lands open for 0.8 seconds.',
+            desc: 'Only available in BLASTER. He rises for 1.2 seconds, then fires in all directions. Only the spot at his feet is safe. Blocking takes 4 per hit. He cannot be hit while he rises or fires, and lands open for 0.8 seconds.',
             cost: 3,
           },
           {
             name: 'ECHO',
+            damage: '70%',
             input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
             desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS, ROUND or CRASH INTRUDE, entered while he plays it (CRASH INTRUDE only from its landing onward, never off screen) or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
             cost: 1,
           },
           {
             name: 'Counter Hit',
+            damage: '12',
             input: '<kbd>K</kbd> while blocking',
             desc: 'Spend a stock while guarding.',
             cost: 1,
@@ -5692,6 +5718,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'The catch',
+            damage: '45',
             input: 'a learned move',
             desc: 'While he is free, a learned strike from within lance reach does no damage and freezes its attacker for RIPOSTE, an unblockable strike that deals 45 and knocks them down. A learned shot or beam is cut, and a strike from farther off is turned aside.',
             cost: 0,
@@ -5704,6 +5731,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'BLASTER',
+            damage: '0',
             input: 'at 30% life',
             desc: 'His armour cracks once a round when a hit takes him to 30% life or less. A burst dazes the grounded fighters nearby who are not guarding (jumping avoids it), and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
             cost: 0,
@@ -5751,6 +5779,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Punch chain',
+            damage: '30 + 30 + 54 = 114',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
             desc: 'She steps in with CUT. Tap again on hit or block for BACKHAND, then again as it swings, even on a miss, for THRUST. Press <kbd>H</kbd> to switch to the kick chain. The first two swings start invincible. All three hits deal 114 and knock down. Blocking THRUST leaves her open.',
@@ -5758,6 +5787,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Kick chain',
+            damage: '14 + 17 + 25 = 56',
             input:
               '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
             desc: 'KNEE, HEEL, then SPINNING KICK, which ends the chain. Tap again once KNEE hits or is blocked, then again as HEEL strikes, hit or miss; <kbd>G</kbd> takes the sword chain’s next step instead.',
@@ -5765,6 +5795,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Crouch punch / kick',
+            damage: '28 / 44',
             input:
               '<span class="motion">↓</span><kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
             desc: 'LOW CUT, a long low slash. SWEEP knocks them down.',
@@ -5772,12 +5803,14 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Air punch / kick',
+            damage: '28 / 20',
             input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
             desc: 'DOWNWARD CUT slashes down with the sword. HEEL DROP brings her heel down. An air dash or a double jump changes both.',
             cost: 0,
           },
           {
             name: 'Hit Up <em>+ chase</em>',
+            damage: '40',
             input:
               '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
             desc: 'UPDRAFT, a rising cut that launches. Press Jump near the end of the impact pause to chase into the air. The first 0.2 seconds are invincible.',
@@ -5785,6 +5818,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Chuck',
+            damage: '50',
             input: '<kbd>J</kbd> close',
             desc: 'GO IN PEACE: a grab, even through guard. She lifts the opponent overhead in one hand and opens it, and they are thrown downwind, whichever side she grabbed from.',
             cost: 0,
@@ -5798,12 +5832,14 @@ export const GUIDES_DATA = {
         rows: [
           {
             name: 'BE STILL',
+            damage: '0',
             input: '<span class="motion">↓↓</span><kbd>G</kbd>',
             desc: 'Still the air for 0.6 seconds, then reverse the wind. A hit interrupts the change.',
             cost: 0,
           },
           {
             name: 'CUT · CUT · GONE',
+            damage: '16 + 18 + 30 = 64',
             input:
               '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd>',
             desc: 'Cut twice, then thrust through to the downwind edge of the screen. A guard leaves her open there for half a second.',
@@ -5811,6 +5847,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'KURO · SHIRO · BOTH',
+            damage: '14 + 14 + 20 = 48',
             input:
               '<span class="motion">↓→</span><kbd>H</kbd><span class="sep">,</span><kbd>H</kbd><span class="sep">,</span><kbd>H</kbd>',
             desc: 'Send the cats downwind. Guard low against black and high against white. If either hits, the last press makes both cling for 0.7 seconds.',
@@ -5818,13 +5855,15 @@ export const GUIDES_DATA = {
           },
           {
             name: 'ADVENT',
+            damage: '12 / 26',
             input:
               '<kbd>F</kbd><span class="sep">/</span><span class="motion">↓↓</span><kbd>H</kbd>',
-            desc: 'Fly downwind, then plunge sword first at the opposite edge. Watch the shaft of light for the landing point.',
+            desc: 'The wing deals 12 as she flies downwind. The dive deals 26 at the opposite edge. Watch the shaft of light for the landing point.',
             cost: 0,
           },
           {
             name: 'OVERSHADOW',
+            damage: '28',
             input: '<span class="motion">→↓←</span><kbd>H</kbd>',
             desc: 'Catch a strike within 0.4 seconds to leap behind the attacker and cut them down. Throws and shots beat the stance.',
             cost: 0,
@@ -5838,12 +5877,14 @@ export const GUIDES_DATA = {
         rows: [
           {
             name: 'CYFLASH',
+            damage: '110',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
             desc: 'A ring sweeps downwind for 110 damage. It reaches only 70 px upwind. She is vulnerable during startup.',
             cost: 1,
           },
           {
             name: 'AKASHIC BUSTER',
+            damage: '20 + 40 + 70 = 130',
             input:
               '<span class="motion">↓←↓←</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd>',
             desc: 'Cut a circle, send a fire bird downwind, then dive into it. Press again to advance early or wait 1.5 seconds per step.',
@@ -5851,18 +5892,21 @@ export const GUIDES_DATA = {
           },
           {
             name: 'FEAR NOT',
+            damage: '20',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
             desc: 'After 0.6 seconds, daze grounded foes for 1.2 seconds within 300 px downwind or 150 px upwind. Guarding fails. Jump to escape.',
             cost: 2,
           },
           {
             name: 'COSMO NOVA',
+            damage: '260',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
             desc: 'Rise invincibly and launch a nova downwind for 260 damage, or 90 through guard. Landing leaves her open for 0.8 seconds.',
             cost: 3,
           },
           {
             name: 'SANCTUS',
+            damage: '60 + 60 + 90 + 40 = 250',
             input:
               '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
             desc: 'Pull in a grounded foe anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 250. Jump to escape.',
@@ -5870,6 +5914,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'Counter Hit',
+            damage: '12',
             input: '<kbd>K</kbd> while blocking',
             desc: 'Spend a stock while guarding.',
             cost: 1,
