@@ -1037,9 +1037,7 @@ export function scan(
       : who === 'fivetimes'
         ? fiveFinishes
         : undefined;
-  const entries = entriesOf(who);
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
+  for (const [index, entry] of entriesOf(who).entries()) {
     if (!entry.window) continue;
     // An entry without steps ends the scan (0x410141).
     if (!entry.steps.length) return null;
