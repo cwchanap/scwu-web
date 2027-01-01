@@ -3260,6 +3260,12 @@ export class TrainingScene extends Phaser.Scene {
             sprite.y + (y - STARS_RISE) * ART_SCALE,
             1,
           );
+          if (above.who === 'saiba' && above.clip === 19132) {
+            // FEAR NOT's lone glint orbits the dazed fighter's crown.
+            const angle = above.age * 0.14;
+            star.x += 37 * ART_SCALE * Math.sin(angle);
+            star.y -= (14 + 9 * Math.cos(angle)) * ART_SCALE;
+          }
           star.setAlpha(above.alpha);
         }
         const { shown } = f.black;

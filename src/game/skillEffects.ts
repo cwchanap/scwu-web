@@ -1205,6 +1205,10 @@ export class SkillEffects {
     effects.forEach((e, i) => {
       const sprite = sprites[i];
       if (!sprite?.visible || e.screen || e.age < 0) return;
+      // Keep the whole count above SAIBA's folded second-hit pose.
+      // Rapid beams already lift their counts. Leave airborne counts clear of the HUD.
+      if (!rapid && e.glyphOf?.victim.who === 'saiba')
+        sprite.y -= Math.max(0, Math.min(96 * ART_SCALE, GROUND + e.y - 270));
       if (singleCount && countGlyph(e)) {
         if (e.age > newest) sprite.setVisible(false);
         else if (rapid) sprite.y -= 96 * ART_SCALE;
