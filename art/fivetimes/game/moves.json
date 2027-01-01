@@ -776,7 +776,7 @@
           "value": 100,
           "action": 235
         },
-        { "t": 0, "op": "stock", "target": 235, "add": -1 },
+        { "t": 0, "op": "stock", "target": 235, "min": 1, "add": -2 },
         { "t": 0, "op": "variable", "index": 13, "value": 100 },
         { "t": 0, "op": "color" },
         { "t": 0, "op": "sound", "index": 51 },
@@ -861,7 +861,7 @@
           "w": 95,
           "h": 76,
           "kind": 4,
-          "damage": 44
+          "damage": 200
         },
         { "t": 28, "op": "box" }
       ]
@@ -1406,12 +1406,27 @@
           "action": 235
         },
         { "t": 0, "op": "stock", "target": 235, "add": -1 },
+        { "t": 0, "op": "variable", "index": 13, "value": 100 },
+        { "t": 0, "op": "color" },
         { "t": 0, "op": "absorb", "ticks": 15 },
         { "t": 0, "op": "sound", "index": 51 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 306,
+          "x": 12,
+          "y": -142
+        },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 30 },
+        { "t": 5, "op": "stop", "self": 10, "other": 30 },
         { "t": 15, "op": "pulse", "life": 6 },
         { "t": 15, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
         { "t": 15, "op": "sound", "index": 57, "gain": 0.27 },
         { "t": 19, "op": "color" },
+        { "t": 26, "op": "variable", "index": 13 },
         { "t": 31, "op": "pulse", "life": 6 },
         { "t": 31, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
         { "t": 31, "op": "sound", "index": 57, "gain": 0.27 },

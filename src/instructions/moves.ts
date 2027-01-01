@@ -3969,21 +3969,21 @@ export const GUIDES_DATA = {
           },
           {
             name: 'FIVEFOLD REBIRTH',
-            input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
-            desc: 'Absorbs all waiting copies. Five pulses over 0.8 s restore 6 HP each, plus 1 per copy per pulse (30–50 HP total). After 0.2 s of invincibility, a hit stops the remaining pulses.',
+            input: '<span class="motion">↓←↓→</span><kbd>G</kbd>',
+            desc: 'Absorbs all waiting copies. After the casting flash, five pulses restore 6 HP each, plus 1 per copy per pulse (30–50 HP total), ending 0.9 s after the input. After 0.3 s of invincibility, a hit stops the remaining pulses.',
             cost: 1,
           },
           {
             name: 'PIN 5',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 44. Hold away from him to guard.',
-            cost: 1,
+            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 200. Hold away from him to guard.',
+            cost: 2,
           },
           {
             name: 'SB',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
             desc: 'Throws five waves of 15 grenades, 75 in all. Use it at mid-range or farther so the first wave lands on the opponent.',
-            cost: 2,
+            cost: 1,
           },
           {
             name: 'FIVE-POINT COMET',

@@ -65,7 +65,7 @@ describe('CPU 5-TIMES’s table (HPA-1081)', () => {
         Math.max(0, ...presses(entry).map((c) => spec.cpuStocks[c] ?? 0)),
       ]),
     );
-    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 2, 7: 1, 8: 1, 16: 3 });
+    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 1, 7: 1, 8: 2, 16: 3 });
     // CATCH UP waits for afterimages to call, FASTER for the last to end.
     for (const flags of [0, 2]) expect(row(CATCH_UP, flags).needs).toBe('wake');
     expect(row(FASTER, 0).needs).toBe('untimed');
@@ -230,7 +230,7 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
   it('puts PIN 5’s grenade on an opponent in its reach', () => {
     for (const gap of [60, 100, 160])
       expect(
-        share(row(PIN, 0), { gap }, ({ taken }) => taken >= 44),
+        share(row(PIN, 0), { gap }, ({ taken }) => taken >= 200),
         `${gap}`,
       ).toBeGreaterThan(0.95);
   });
@@ -297,6 +297,7 @@ function play(
   mine: readonly CpuEntry[] = table,
   stocks = -1,
   vs = true,
+  startHp?: number,
 ) {
   const cast: [Who, Who] = side ? [versus, 'fivetimes'] : ['fivetimes', versus];
   const match = new Match('cpu', true, seed, cast, 'court', vs);
@@ -322,6 +323,7 @@ function play(
   }
   inner.driven = (f) =>
     inner.cpuDriven && Boolean(inner.cpus[match.fighters.indexOf(f)]);
+  if (startHp !== undefined) match.fighters[side].hp = startHp;
   const keys = new Set<number>();
   let dealt = 0;
   let victim = match.fighters[1 - side];
@@ -342,9 +344,11 @@ function play(
 describe('CPU 5-TIMES plays whole matches (HPA-1081)', () => {
   it('uses CATCH UP, the five-step skill and each super against RYUKO', () => {
     // Cover both openings: four stocks from the Menu, none from VS single.
+    // PIN 5 ends an unhurt RYUKO before half life; one seat-0 match starts
+    // hurt so the whole-match sample still exercises FIVEFOLD REBIRTH.
     const sample = ([0, 1] as const).flatMap((side) => [
       play('ryuko', 4, side, table, -1, false),
-      play('ryuko', 5, side),
+      play('ryuko', 5, side, table, -1, true, side === 0 ? 199 : undefined),
     ]);
     for (const played of sample) expect(played.dealt).toBeGreaterThan(0);
     // 18091 is the catch's outcome, not a CPU decision; the controlled row
