@@ -199,9 +199,9 @@ function victim(input: (t: number) => Input, ticks = 400) {
 }
 
 describe('DELTA (authored, donor RYUKO)', () => {
-  it("takes spec.json's 550 life, five stocks, chip 40 and 80% desperation cut, and seat 44", () => {
+  it("takes spec.json's 550 life, five stocks, chip 40 and 75% desperation cut, and seat 44", () => {
     expect(lifeOf('delta')).toBe(550);
-    expect(CHARACTERS.delta).toMatchObject({ stocks: 5, chip: 40, scale: 20 });
+    expect(CHARACTERS.delta).toMatchObject({ stocks: 5, chip: 40, scale: 25 });
     expect(duel('delta').f).toMatchObject({ who: 'delta', hp: 550 });
     expect(authoredOf('delta')).toMatchObject({
       name: 'DELTA',
@@ -971,7 +971,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       ] as const) {
         const match = new Match('cpu', false, seed, [...roster]);
         const delta: Fighter = match.fighters[roster.indexOf('delta')];
-        // An idle DELTA starts at the brink of defeat: his 80% desperation
+        // An idle DELTA starts at the brink of defeat: his 75% desperation
         // cut would otherwise stretch these drawing checks past the clock.
         if (roster[0] === 'delta') delta.hp = 2;
         const foreign = new Set<number>();
@@ -1059,7 +1059,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     for (const seed of [7, 10]) {
       const match = new Match('cpu', false, seed, ['delta', 'ryuko']);
       const f = match.fighters[0];
-      // The check is the lie drawings, not how long the 80% desperation cut
+      // The check is the lie drawings, not how long the 75% desperation cut
       // takes to grind through a full bar.
       f.hp = 30;
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
