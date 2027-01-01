@@ -127,6 +127,11 @@ export class SkillInk {
     return (this.front ??= this.layer(depthOf(FIGHTER_Z + 3, 0)));
   }
 
+  // Follow the flash even when the fighter has already left the cast pose.
+  shadeCast(age: number) {
+    if (age < 46) this.fx.shadeStage(0.94 * Math.min(1, (46 - age) / 18));
+  }
+
   // Scatter on the actual contact spark. This survives a projectile being
   // consumed or a hit handler ending the dash on the next tick.
   burst(x: number, y: number, age: number, radius: number, warm: boolean) {

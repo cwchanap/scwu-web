@@ -5726,7 +5726,7 @@ export const GUIDES_DATA = {
           {
             name: 'The burn',
             input: 'FLASHBACK and every super',
-            desc: 'Every super burns all his shards: they show cracked for 1 second, and then the memory is empty and catches nothing. FLASHBACK and FULL RECALL burn as they end.',
+            desc: 'FLASHBACK and every super burn all his shards. The burn starts when FLASHBACK or FULL RECALL ends, or immediately for other supers. The shards appear cracked for 1 second, then his memory clears.',
             cost: 0,
           },
           {
