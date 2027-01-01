@@ -543,25 +543,25 @@ describe('DELTA’s sounds (HPA-1011)', () => {
 
   it('burns the shards of FLASHBACK when its cuts are over, whether he cut three times or once, and none he does not hold', () => {
     expect(heard(180, { key: 17120, setup: learn(3) })).toEqual([
-      ['17120', 94, 'lance-thrust'],
-      ['17120', 110, 'lance-thrust'],
-      ['17120', 126, 'lance-thrust'],
-      ['17120', 138, 'shards-burn'],
+      ['17120', 44, 'lance-thrust'],
+      ['17120', 60, 'lance-thrust'],
+      ['17120', 76, 'lance-thrust'],
+      ['17120', 88, 'shards-burn'],
     ]);
     // One shard, one cut, and the move ends in 17121, which burns.
     expect(heard(180, { key: 17120, setup: learn(1) })).toEqual([
-      ['17120', 94, 'lance-thrust'],
+      ['17120', 44, 'lance-thrust'],
       ['17121', 0, 'shards-burn'],
     ]);
     // None: one cut, and nothing burns.
-    expect(heard(180, { key: 17120 })).toEqual([['17120', 94, 'lance-thrust']]);
+    expect(heard(180, { key: 17120 })).toEqual([['17120', 44, 'lance-thrust']]);
   });
 
   it('burns the shards of a FLASHBACK that a hit cuts short in its wind-up, once, as he leaves the move', () => {
-    // RYUKO's punch lands in the 0.4 s between the flash and the first cut, on
+    // RYUKO's punch lands during the 0.4 s before the first cut, on
     // the tick the burn it owed is paid: the shards burn though no script tick
     // comes.
-    for (const strike of [53, 70]) {
+    for (const strike of [3, 20]) {
       const hit = heard(180, {
         key: 17120,
         gap: 100,

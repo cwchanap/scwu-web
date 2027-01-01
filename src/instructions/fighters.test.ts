@@ -330,6 +330,14 @@ describe("DELTA's guide page (HPA-1011)", () => {
     expect(input('SKY BREAK')).toBe('→↓→H');
   });
 
+  it('lists FLASHBACK only under Specials', () => {
+    expect(
+      GUIDES_DATA.delta.sections
+        .filter((s) => s.rows.some((r) => r.name === 'FLASHBACK'))
+        .map((s) => s.title),
+    ).toEqual(['Specials']);
+  });
+
   it("charges each super the stocks his CPU's gate names, and the skills none", () => {
     for (const [n, stocks] of Object.entries(spec.cpuStocks)) {
       const row = rows.find((r) => r.name === spec.commands.names[n]);

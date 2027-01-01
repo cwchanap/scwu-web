@@ -5634,6 +5634,13 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
+            name: 'FLASHBACK',
+            damage: '1–3 × 50 = 50–150',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'Requires a learned shard and costs no stock. After a 0.4-second wind-up, Delta dashes through the opponent once per learned shard, up to three times. Each cut deals 50 damage or 20 on guard. The shards burn when the move ends.',
+            cost: 0,
+          },
+          {
             name: 'CROSS GUARD',
             damage: '45',
             input: '<span class="motion">→↓←</span><kbd>H</kbd>',
@@ -5667,13 +5674,6 @@ export const GUIDES_DATA = {
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
             desc: 'Fires immediately across the screen. The last hit knocks down. Block standing or crouching to take 4 per hit. Delta is invulnerable during the beam and for 0.15 seconds afterward.',
             cost: 1,
-          },
-          {
-            name: 'FLASHBACK',
-            damage: '1–3 × 50 = 50–150',
-            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'Spend learned shards instead of stock. Delta turns and dashes through the opponent once per learned shard, up to three times. Each cut deals 50 damage or 20 on guard. The shards burn when the move ends.',
-            cost: 0,
           },
           {
             name: 'FULL RECALL',

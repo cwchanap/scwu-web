@@ -23,7 +23,7 @@ import { ROSTER } from './select';
 import { scenarioOf, type Battle } from './story';
 import { knockOut, playing, scriptsOf } from './testing';
 
-// DELTA's supers and the burn (HPA-1010, Part 1): VOLTEKKA, FLASHBACK and FULL
+// DELTA's supers, shard special and burn (HPA-1010, Part 1): VOLTEKKA, FLASHBACK and FULL
 // RECALL with its PAYBACK, on both sides of the screen. The rules they use are
 // rules/memory.ts's (burn, full recall, names), tested apart from him in
 // rules/recall.test.ts; here it is DELTA's own numbers: his moves (moves.json),
@@ -38,7 +38,8 @@ const PAYBACK_GUARDED = 17142;
 const RIPOSTE = 17060;
 const WALL = 17040;
 const CROSS_GUARD = 7;
-const SUPER = { voltekka: 1, flashback: 2, fullRecall: 3, skyBreak: 10 };
+const FLASHBACK_COMMAND = 2;
+const SUPER = { voltekka: 1, fullRecall: 3, skyBreak: 10 };
 const MEMORY = memoryOf('delta')!;
 const RECALL = MEMORY.recall!;
 // RYUKO's entries: punch, kick and Hit Up (the shards the tests give him).
@@ -206,7 +207,7 @@ describe.each([0, 1] as const)(
         },
       );
 
-      it('separate the counters from longer supers, shorter specials and dashes', () => {
+      it('separate the counters from longer motions, shorter specials and dashes', () => {
         for (const [text, key] of [
           ['d f d f f+G', VOLTEKKA],
           ['d b d b b+H', FLASHBACK],
@@ -284,7 +285,7 @@ describe.each([0, 1] as const)(
         }
       });
 
-      it('use the right stocks and count as supers (level 41)', () => {
+      it('distinguishes stock supers from the shard-only special', () => {
         const entries = Object.fromEntries(
           [1, 2, 3].map((n) => [n, entriesOf('delta')[n - 1].name]),
         );
@@ -295,7 +296,7 @@ describe.each([0, 1] as const)(
         });
         for (const [command, key, cost] of [
           [SUPER.voltekka, VOLTEKKA, 1],
-          [SUPER.flashback, FLASHBACK, 0],
+          [FLASHBACK_COMMAND, FLASHBACK, 0],
           [SUPER.skyBreak, 17180, 1],
           [SUPER.fullRecall, FULL_RECALL, 3],
         ] as const) {
@@ -304,7 +305,7 @@ describe.each([0, 1] as const)(
           d.step({ command });
           expect(playing(d.f)).toBe(key);
           expect(d.f.stock, String(key)).toBe(d.f.maxStock - cost);
-          expect(d.f.super).toBe(true);
+          expect(d.f.super).toBe(cost > 0);
         }
       });
 
@@ -737,6 +738,18 @@ describe.each([0, 1] as const)(
     });
 
     describe('FLASHBACK', () => {
+      it('starts as an interruptible special with no super flash or freeze', () => {
+        const d = duel(side);
+        learn(d.f, [ENTRY.punch]);
+        d.step({ command: FLASHBACK_COMMAND });
+        expect(playing(d.f)).toBe(FLASHBACK);
+        expect(d.f.super).toBe(false);
+        expect(d.match.freeze).toBe(0);
+        expect(d.other.hitStop).toBe(0);
+        expect(d.match.effects.some((e) => e.clip === 371)).toBe(false);
+        expect(d.match.sounds.some((s) => s.index === 22)).toBe(false);
+      });
+
       it('does nothing with no learned shard: no stock spent, no flash, no burn', () => {
         const none = duel(side);
         // No memory at all, and shards seen once only: neither is learned.
@@ -748,7 +761,7 @@ describe.each([0, 1] as const)(
           recall: 0,
         };
         for (const d of [none, seen]) {
-          const rows = trace(d, 200, at(0, { command: SUPER.flashback }));
+          const rows = trace(d, 200, at(0, { command: FLASHBACK_COMMAND }));
           expect(total(rows)).toBe(0);
           expect(d.f.stock).toBe(d.f.maxStock);
           expect(burnt(d.f)).toBe(0);
@@ -771,7 +784,7 @@ describe.each([0, 1] as const)(
           const d = duel(side);
           learn(d.f, [...entries]);
           d.f.stock = 0;
-          const rows = trace(d, 260, at(0, { command: SUPER.flashback }));
+          const rows = trace(d, 260, at(0, { command: FLASHBACK_COMMAND }));
           expect(
             losses(rows).map(([, loss]) => loss),
             String(cuts),
@@ -819,7 +832,7 @@ describe.each([0, 1] as const)(
               ? { [d.f.facing === 1 ? 'right' : 'left']: true }
               : {};
             const before = d.other.hp;
-            d.step({ command: SUPER.flashback }, hold);
+            d.step({ command: FLASHBACK_COMMAND }, hold);
             const cuts: number[] = [];
             let hp = before;
             for (let t = 1; t < 200; t++) {
@@ -853,8 +866,8 @@ describe.each([0, 1] as const)(
         const hits: { t: number; facing: number; from: number }[] = [];
         let side0 = 1;
         let before = d.other.hp;
-        d.step({ command: SUPER.flashback });
-        for (let t = 1; t < FLASH + 130; t++) {
+        d.step({ command: FLASHBACK_COMMAND });
+        for (let t = 1; t < 130; t++) {
           d.step();
           const now = Math.sign((d.other.x - d.f.x) * start);
           if (d.other.hp < before)
@@ -870,8 +883,8 @@ describe.each([0, 1] as const)(
         // The first cut lands after the 40 ticks of the wind-up, the others
         // one cut (16 ticks, and the hit-stop of each hit) apart.
         expect(hits).toHaveLength(3);
-        expect(hits[0].t).toBeGreaterThanOrEqual(FLASH + 40);
-        expect(hits[0].t).toBeLessThan(FLASH + 60);
+        expect(hits[0].t).toBeGreaterThanOrEqual(40);
+        expect(hits[0].t).toBeLessThan(60);
         expect(hits[1].t - hits[0].t).toBeGreaterThanOrEqual(16);
         expect(hits[2].t - hits[1].t).toBeGreaterThanOrEqual(16);
         // Each cut is made facing him, from the side he stood on after the
@@ -883,9 +896,14 @@ describe.each([0, 1] as const)(
       it('can be guarded: each cut costs a guard 20 and no more', () => {
         const d = duel(side);
         learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
-        const rows = trace(d, 260, at(0, { command: SUPER.flashback }), () => ({
-          [d.hold]: true,
-        }));
+        const rows = trace(
+          d,
+          260,
+          at(0, { command: FLASHBACK_COMMAND }),
+          () => ({
+            [d.hold]: true,
+          }),
+        );
         expect(losses(rows).map(([, loss]) => loss)).toEqual([20, 20, 20]);
         expect(rows.some((r) => r.victim === 'block')).toBe(true);
       });
@@ -902,14 +920,14 @@ describe.each([0, 1] as const)(
               seen.push(label);
               placed.push(t);
             }
-          return t === 0 ? { command: SUPER.flashback } : {};
+          return t === 0 ? { command: FLASHBACK_COMMAND } : {};
         });
         expect(seen).toEqual(['KICK', 'PUNCH', 'HIT UP']);
         // Each flashes as its own cut lands: not before the wind-up, and
         // close to the hit it belongs to.
         const hits = losses(rows).map(([t]) => t);
         placed.forEach((t, i) => {
-          expect(t).toBeGreaterThan(FLASH + 40);
+          expect(t).toBeGreaterThan(40);
           expect(Math.abs(t - hits[i])).toBeLessThanOrEqual(8);
         });
         // Each is where its cut begins: 110 source px along the way he faces
@@ -919,8 +937,8 @@ describe.each([0, 1] as const)(
         learn(d2.f, [ENTRY.kick, ENTRY.punch, ENTRY.hitUp]);
         const spots: { along: number; y: number }[] = [];
         const taken = new Set<string>();
-        d2.step({ command: SUPER.flashback });
-        for (let t = 1; t < FLASH + 130; t++) {
+        d2.step({ command: FLASHBACK_COMMAND });
+        for (let t = 1; t < 130; t++) {
           const x = d2.f.x;
           d2.step();
           for (const n of names(d2.f))
@@ -940,8 +958,8 @@ describe.each([0, 1] as const)(
       it('shows no name once the round is decided, though a cut is still playing', () => {
         const d = duel(side);
         learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
-        d.step({ command: SUPER.flashback });
-        d.run(FLASH + 54);
+        d.step({ command: FLASHBACK_COMMAND });
+        d.run(54);
         expect(names(d.f)).toHaveLength(1);
         // The clock runs out between two cuts: the labels are cleared, and the
         // cut that follows must not put a new one up.
@@ -961,7 +979,7 @@ describe.each([0, 1] as const)(
         for (const cuts of [1, 2, 3]) {
           const d = duel(side);
           learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp].slice(0, cuts));
-          const rows = trace(d, 260, at(0, { command: SUPER.flashback }));
+          const rows = trace(d, 260, at(0, { command: FLASHBACK_COMMAND }));
           const done = first(rows, (r) => r.burnt > 0)!;
           const lastCut = losses(rows).at(-1)![0];
           // Not while the wind-up and the cuts play: every shard is learned,
@@ -988,14 +1006,14 @@ describe.each([0, 1] as const)(
         const rows = trace(
           d,
           200,
-          at(0, { command: SUPER.flashback }),
-          at(FLASH + 15, { punch: true }),
+          at(0, { command: FLASHBACK_COMMAND }),
+          at(15, { punch: true }),
         );
         expect(total(rows)).toBe(0);
         expect(d.f.stock).toBe(d.f.maxStock);
         expect(d.f.memory!.slots).toEqual([]);
-        expect(rows[FLASH + 10].burnt).toBe(0);
-        expect(first(rows, (r) => r.burnt > 0)).toBeGreaterThan(FLASH + 10);
+        expect(rows[10].burnt).toBe(0);
+        expect(first(rows, (r) => r.burnt > 0)).toBeGreaterThan(10);
       });
 
       it('has no shard to cut with while he is burnt, and the burn from a super before it counts', () => {
@@ -1007,7 +1025,7 @@ describe.each([0, 1] as const)(
         d.run(5);
         d.f.action = 'idle';
         d.f.pending = null;
-        d.step({ command: SUPER.flashback });
+        d.step({ command: FLASHBACK_COMMAND });
         d.run(3);
         expect(playing(d.f)).not.toBe(FLASHBACK);
         expect(burnt(d.f)).toBeGreaterThan(0);
@@ -1277,7 +1295,7 @@ describe.each([0, 1] as const)(
         const stock = d.f.stock;
         for (const command of [
           SUPER.voltekka,
-          SUPER.flashback,
+          FLASHBACK_COMMAND,
           SUPER.skyBreak,
         ]) {
           d.step({ command });
@@ -1705,10 +1723,10 @@ describe.each([0, 1] as const)(
     });
 
     describe('the burn', () => {
-      it('comes after every super, and the shards show burnt for 1 s and are then empty', () => {
+      it('burns the shards for 1 s after VOLTEKKA or FLASHBACK, then clears them', () => {
         for (const [command, learned] of [
           [SUPER.voltekka, [ENTRY.punch, ENTRY.kick]],
-          [SUPER.flashback, [ENTRY.punch, ENTRY.kick]],
+          [FLASHBACK_COMMAND, [ENTRY.punch, ENTRY.kick]],
         ] as const) {
           const d = duel(side);
           learn(d.f, [...learned]);
@@ -1787,7 +1805,7 @@ describe.each([0, 1] as const)(
       };
 
       const refused = [
-        ['FLASHBACK with no learned shard', SUPER.flashback],
+        ['FLASHBACK with no learned shard', FLASHBACK_COMMAND],
         ['BLASTER VOLTEKKA outside BLASTER', 4],
       ] as const;
       it.each(refused)(
@@ -1819,11 +1837,11 @@ describe.each([0, 1] as const)(
       );
 
       it.each([
-        ['while it runs', 1000, [SUPER.voltekka, SUPER.flashback]],
+        ['while it runs', 1000, [SUPER.voltekka, FLASHBACK_COMMAND]],
         [
           'once its time is out',
           0,
-          [SUPER.voltekka, SUPER.flashback, SUPER.fullRecall],
+          [SUPER.voltekka, FLASHBACK_COMMAND, SUPER.fullRecall],
         ],
       ])(
         'changes nothing %s: no super cancels a punch’s recovery',
@@ -1892,7 +1910,7 @@ describe.each([0, 1] as const)(
         const d = duel(side);
         learn(d.f, [ENTRY.punch]);
         const plain = idleAfter(duel(side), 'punch');
-        const typed = idleAfter(d, 'punch', SUPER.flashback);
+        const typed = idleAfter(d, 'punch', FLASHBACK_COMMAND);
         expect(typed.seen.has(FLASHBACK)).toBe(true);
         expect(typed.t).toBeGreaterThan(plain.t);
       });
@@ -1977,7 +1995,7 @@ describe.each([0, 1] as const)(
           m.fighters[1 - side].x = f.x + 120 * f.facing;
           m.fighters[1 - side].hp = life;
           learn(f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
-          step({ command: SUPER.flashback });
+          step({ command: FLASHBACK_COMMAND });
           let seen = 0;
           for (let t = 0; t < 400; t++) {
             step();
