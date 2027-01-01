@@ -3138,7 +3138,7 @@ const text: GuideText = {
         'Supers & system': {
           CYFLASH: {
             name: 'CYFLASH',
-            desc: '風下を光の輪で薙ぎ払い、110ダメージ。風上へのリーチは70 px。出がかりは無防備。',
+            desc: '風下を光の輪で薙ぎ払い、ガード時は 42 ダメージ。風上へのリーチは70 px。出がかりは無防備。',
           },
           'AKASHIC BUSTER': {
             name: 'AKASHIC BUSTER',

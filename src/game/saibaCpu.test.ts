@@ -169,8 +169,8 @@ describe('CPU SAIBA’s rows (HPA-1053)', () => {
           const { keys, lost } = duel(row(3), seed, gap, -1, versus);
           const at = `${versus} ${gap} ${seed}`;
           expect(keys.has(19033), at).toBe(true);
-          // The bird's 40 and the dive's 70.
-          expect(lost, at).toBeGreaterThanOrEqual(110);
+          // The bird's 50 and the dive's 80.
+          expect(lost, at).toBeGreaterThanOrEqual(130);
         }
     expect(duel(row(3), 1, max + 20, -1).began).toBe(false);
   });
