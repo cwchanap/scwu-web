@@ -424,6 +424,251 @@ it.each(['saiba', 'delta'] as const)(
 );
 
 describe('SAIBA and DELTA skills', () => {
+  // Record one frame at a time in source pixels, including both graphics layers.
+  function skillFrames(who: 'saiba' | 'delta', facing: 1 | -1 = 1) {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, [who, 'ryuko']);
+    const [f, other] = match.fighters;
+    f.x = 320 * ART_SCALE;
+    f.facing = facing;
+    const fx = view.skillEffects as SkillEffects;
+    const ink = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(ink);
+    const lights = vi.spyOn(fx, 'light');
+    const shade = vi.spyOn(fx, 'shadeStage');
+    const rings = vi.spyOn(ink, 'strokeEllipse');
+    const strokes = vi.spyOn(ink, 'fillTriangle');
+    const draw = () => {
+      lights.mockClear();
+      shade.mockClear();
+      rings.mockClear();
+      strokes.mockClear();
+      const sprites = match.effects.map(() => {
+        const sprite = scene.add.image(0, 0, 'skill');
+        Object.assign(sprite, {
+          x: 660,
+          y: -210,
+          displayWidth: 120,
+          displayHeight: 60,
+        });
+        return sprite;
+      });
+      fx.draw(match, sprites);
+      return {
+        lights: lights.mock.calls.map(([, x, y]) => [x, y]),
+        shade: shade.mock.calls[0]?.[0],
+        rings: [...rings.mock.calls],
+        strokes: [...strokes.mock.calls],
+        sprite: sprites[0],
+      };
+    };
+    const move = (branch: number, age: number) => {
+      Object.assign(f, { action: 'script', branch, age });
+      return draw();
+    };
+    const shot = (clip: number, age: number) => {
+      const e = spawn(match, 0, clip, { x: 720, y: -180, facing });
+      e.age = age;
+      match.effects = [e];
+      return draw();
+    };
+    return { match, f, other, move, shot, draw };
+  }
+
+  it('keeps heavy recoil shards behind DELTA and clears them on rapid hits', () => {
+    const { f, draw } = skillFrames('delta');
+    Object.assign(f, { action: 'hitHeavy', age: 2 });
+    const shards = draw().strokes;
+    expect(shards.length).toBeGreaterThan(0);
+    expect(shards.every(([x]) => x < f.x)).toBe(true);
+    f.action = 'hitRapid';
+    expect(draw().strokes).toHaveLength(0);
+  });
+
+  it('lights SAIBA’s front foot only during the push off the floor', () => {
+    const { f, draw } = skillFrames('saiba', -1);
+    f.action = 'getUp';
+    for (const age of [6, 7, 18, 19]) {
+      f.age = age;
+      expect(draw().lights).toEqual(age === 7 || age === 18 ? [[250, -1]] : []);
+    }
+  });
+
+  it('closes KURO and SHIRO from opposite heights and trails CYFLASH behind the shot', () => {
+    const { shot } = skillFrames('saiba');
+    for (const [clip, dir] of [
+      [19112, 1],
+      [19113, -1],
+    ]) {
+      const [, y, , , , tail] = shot(clip, 4).strokes[0];
+      expect((tail - y) * dir).toBeGreaterThan(0);
+    }
+    const rings = shot(19120, 14).rings;
+    expect(rings.map(([x]) => x)).toEqual([464, 448, 432]);
+    expect(shot(19115, 2).rings[0].slice(0, 2)).toEqual([480, -3]);
+    expect(shot(19131, 8).rings[0][2]).toBeGreaterThan(
+      shot(19131, 0).rings[0][2],
+    );
+  });
+
+  it('keeps the firebird centred as it flaps and ends the dive trail with the flight', () => {
+    const { move, shot } = skillFrames('saiba');
+    expect(move(19033, 35).strokes.length).toBeGreaterThan(0);
+    expect(move(19033, 36).strokes).toHaveLength(0);
+    const wings = shot(19123, 0).sprite;
+    const flap = shot(19123, 4).sprite;
+    expect(flap.scale).toBeGreaterThan(wings.scale);
+    expect(flap).toMatchObject({ x: wings.x, y: wings.y });
+  });
+
+  it('lights the opening CROSS GUARD poses before the blades lock', () => {
+    const { move } = skillFrames('delta');
+    for (const [age, x, y] of [
+      [0, 312, -76],
+      [4, 316, -88],
+      [12, 324, -100],
+    ])
+      expect(move(17064, age).lights).toContainEqual([x, y]);
+  });
+
+  it.each([1, -1] as const)(
+    'aims both tips at the distant FULL RECALL attacker facing %i',
+    (facing) => {
+      const { f, other, move } = skillFrames('delta', facing);
+      recallBegin(f, false);
+      recallBegin(f, true);
+      f.memory!.riposteTarget = other;
+      other.x = f.x + facing * 800 * ART_SCALE;
+      const tip = other.x / ART_SCALE;
+      expect(move(17065, 0).lights).toEqual(
+        expect.arrayContaining([
+          [tip, -148],
+          [tip, -133],
+        ]),
+      );
+      expect(move(17065, 4).lights).toContainEqual([320 + 88 * facing, -164]);
+      expect(move(17065, 12).lights).toContainEqual([320, -114]);
+      expect(move(17065, 17).lights).not.toContainEqual([320, -114]);
+    },
+  );
+
+  it.each([1, -1] as const)(
+    'tracks the raised SKY BREAK lance, held target and dive facing %i',
+    (facing) => {
+      const { move } = skillFrames('delta', facing);
+      expect(move(17180, 0).rings[0].slice(0, 2)).toEqual([320, -4]);
+      for (const [t, dx, y] of [
+        [25, 48, -208],
+        [30, 50, -208],
+        [40, 42, -232],
+        [48, 36, -288],
+      ])
+        expect(move(17180, t).lights).toContainEqual([320 + facing * dx, y]);
+      expect(move(17180, 60).strokes).toHaveLength(0);
+      const grip = 320 + facing * 95;
+      expect(move(17181, 0).lights).toContainEqual([grip, -116]);
+      expect(move(17181, 24).lights).toContainEqual([320 + facing * 121, -120]);
+      expect(move(17181, 56).lights.some(([, y]) => y > -60)).toBe(true);
+      expect(move(17181, 70).lights).toContainEqual([grip, -208]);
+      expect(move(17181, 116).lights.every(([, y]) => y < -170)).toBe(true);
+      for (const hit of [157, 207, 257]) {
+        expect(move(17181, hit - 1).lights).not.toContainEqual([grip, -236]);
+        expect(move(17181, hit).lights).toContainEqual([grip, -236]);
+      }
+      expect(move(17181, 390).lights).toContainEqual([320 - facing * 54, -232]);
+      expect(move(17181, 422).lights).toContainEqual([320 + facing * 135, -68]);
+      const end = move(17181, 480);
+      expect(end.shade).toBeUndefined();
+      expect(end.strokes).toHaveLength(0);
+    },
+  );
+
+  it('reverses the thrust for BACK and lights both sides at ROUND contact', () => {
+    const { move } = skillFrames('delta');
+    expect(move(17020, 8).lights).toContainEqual([467, -86]);
+    const [x, , , , tip] = move(17022, 6).strokes[0];
+    expect(tip).toBeLessThan(x);
+    for (const [branch, age] of [
+      [17022, 10],
+      [17023, 0],
+    ])
+      expect(move(branch, age).lights).toContainEqual([190, -128]);
+    expect(move(17024, 14).lights.map(([x]) => x)).toEqual([475, 199]);
+    expect(move(17024, 28).lights).toHaveLength(0);
+  });
+
+  it('pulls PAYBACK into the lance before the dash and trails the hit', () => {
+    const { move } = skillFrames('delta');
+    const start = move(17140, 0);
+    const ready = move(17140, 39);
+    expect(ready.rings[0][2]).toBeLessThan(start.rings[0][2]);
+    expect(move(17140, 40).strokes).toHaveLength(0);
+    const wake = move(17141, 0).strokes;
+    expect(wake.length).toBeGreaterThan(0);
+    expect(wake.every(([x, , , , tip]) => tip < x)).toBe(true);
+  });
+
+  it('reverses the CRASH INTRUDE wake on the return and scatters shards above the floor', () => {
+    const { move, shot } = skillFrames('delta');
+    for (const [branch, start, dir] of [
+      [17030, 75, 1],
+      [17031, 51, -1],
+    ]) {
+      expect(move(branch, start - 1).strokes).toHaveLength(0);
+      const [x, , , , tip] = move(branch, start + 5).strokes[0];
+      expect((x - tip) * dir).toBeGreaterThan(0);
+      expect(move(branch, start + 16).strokes).toHaveLength(0);
+    }
+    expect(shot(17056, 7).strokes.some(([, y]) => y < -40)).toBe(true);
+  });
+
+  it('keeps SAIBA’s landing marker on the floor and expands the seal after ADVENT', () => {
+    const { move } = skillFrames('saiba');
+    expect(move(19020, 14).strokes.length).toBeGreaterThan(0);
+    expect(move(19020, 30).strokes).toHaveLength(0);
+    expect(move(19020, 54).strokes.length).toBeGreaterThan(0);
+    const ring = move(19020, 75).rings[0];
+    expect(ring.slice(0, 2)).toEqual([320, -4]);
+    expect(move(19020, 90).rings[0][2]).toBeGreaterThan(ring[2]);
+    expect(move(19020, 105).rings).toHaveLength(0);
+  });
+
+  it('raises SANCTUS pillars from the floor and draws the target over SAIBA before release', () => {
+    const { shot } = skillFrames('saiba');
+    const widths = [19152, 19153, 19154].map((clip) => {
+      const ring = shot(clip, 5).rings[0];
+      expect(ring.slice(0, 2)).toEqual([480, -4]);
+      return ring[2];
+    });
+    expect(widths[0]).toBeLessThan(widths[1]);
+    expect(widths[1]).toBeLessThan(widths[2]);
+    const { move } = skillFrames('saiba');
+    for (const [t, dx] of [
+      [138, 84],
+      [150, 55],
+      [156, 0],
+    ])
+      expect(move(19051, t).lights).toContainEqual([320 + dx, -225]);
+    expect(move(19051, 161).lights).toContainEqual([320, -238]);
+    expect(move(19051, 188).shade).toBe(0);
+  });
+
+  it('grows COSMO NOVA around its centre behind SAIBA until it becomes active', () => {
+    const { move, shot } = skillFrames('saiba');
+    expect(move(19045, 50).lights).toContainEqual([320, -365]);
+    expect(move(19045, 100).lights).toHaveLength(0);
+    const charge = shot(19142, 0);
+    const active = shot(19142, 14);
+    expect(charge.sprite.depth).toBe(depthOf(16, 0));
+    expect(active.sprite.depth).not.toBe(depthOf(16, 0));
+    expect(charge.sprite.scale).toBeLessThan(active.sprite.scale);
+    for (const frame of [charge, active]) {
+      expect(frame.sprite).toMatchObject({ x: 720, y: -180 });
+      expect(frame.lights).toContainEqual([480, -120]);
+    }
+  });
+
   it.each([1, -1] as const)(
     'crosses the blades at the actual hit through CROSS GUARD’s pause facing %i',
     (facing) => {
@@ -517,6 +762,12 @@ describe('SAIBA and DELTA skills', () => {
       expect(Math.sign(at(t + 1).dx - at(t - 1).dx)).toBe(t === 207 ? -1 : 1);
       expect(deltaImages(f).map((p) => p.pose)).toEqual([at(t - 6), at(t - 3)]);
     }
+    // He takes off, hovers behind the target, then dives forward.
+    expect(at(128).dy).toBeLessThan(at(116).dy);
+    for (const t of [286, 310, 350])
+      expect(at(t).dx).toBeLessThan(animationFrame(17181, t, 'delta').dx);
+    expect(at(421).dx).toBeGreaterThan(at(390).dx);
+    expect(at(421).dy).toBeGreaterThan(at(390).dy);
     f.age = 422;
     expect(deltaImages(f)).toEqual([]);
     expect(at(422).dy).toBe(0);
@@ -650,34 +901,31 @@ describe('SAIBA and DELTA skills', () => {
     },
   );
 
-  it.each([19120, 19142])(
-    'bursts at the impact left by consumed projectile %i, skipping blocks and spark children',
-    (origin) => {
-      const { scene, view, artIn } = boot();
-      artIn();
-      const match = new Match('practice', false, 3, ['saiba', 'delta']);
-      const spark = spawn(match, 0, 344, { x: 720, y: -180 });
+  it.each([
+    ...[19120, 19142, 19033].map((origin) => ['saiba', origin, 344] as const),
+    ...[17030, 17060, 17110, 17140, 17160].map(
+      (origin) => ['delta', origin, 340] as const,
+    ),
+  ])(
+    'anchors %s impact bursts from %i to the first unblocked spark',
+    (who, origin, impact) => {
+      const { match, f, draw } = skillFrames(who);
+      if (origin === 17160)
+        Object.assign(f, { action: 'script', branch: origin, age: 175 });
+      const spark = spawn(match, 0, impact, { x: 720, y: -180 });
       Object.assign(spark, {
         age: 4,
-        impact: 344,
+        impact,
         originBranch: origin,
         spark: { kind: 1, blocked: false },
       });
       match.effects = [spark];
-      const sprite = scene.add.image(0, 0, 'spark');
-      const lines = scene.add.graphics();
-      const rings = vi.spyOn(lines, 'strokeEllipse');
-      vi.spyOn(scene.add, 'graphics').mockReturnValue(lines);
-      const draw = () =>
-        (view.skillEffects as SkillEffects).draw(match, [sprite]);
-      draw();
-      expect(rings.mock.calls[0].slice(0, 2)).toEqual([480, -120]);
+      expect(draw().rings[0].slice(0, 2)).toEqual([480, -120]);
       spark.spark!.blocked = true;
-      draw();
+      expect(draw().rings).toHaveLength(0);
       spark.spark!.blocked = false;
       spark.clip = 347;
-      draw();
-      expect(rings).toHaveBeenCalledOnce();
+      expect(draw().rings).toHaveLength(0);
     },
   );
 
