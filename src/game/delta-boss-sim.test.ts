@@ -195,8 +195,8 @@ describe('DELTA in a crowd', () => {
     let on = 0;
     let echoed = 0;
     let learned = 0;
-    // OGI lands a clean opener before SHUWA can interrupt him.
-    run(match, 1, (t) => {
+    // GON lands a clean opener and DELTA has room to replay ECHO.
+    run(match, 2, (t) => {
       if (t >= 600) brink(one);
       if (one.phase?.on) on++;
       if (match.effects.some((e) => e.echo)) echoed++;
