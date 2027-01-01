@@ -872,7 +872,7 @@ function skyBreak(ink: SkillInk, x: number, y: number, d: number, t: number) {
     for (let i = -3; i <= 3; i++) {
       streak(
         ink.under,
-        px + facing * 108,
+        px + facing * 20,
         py + i * 12,
         -facing * (250 + 64 * Math.cos(i * 4 + t * 0.3)),
         8 * i,

@@ -105,6 +105,7 @@ import {
   script,
 } from './animations';
 import { hitReaction } from './hitReactions';
+import { armourPose } from './rules/armour';
 import type { Color, ObjectKey, Pose } from './animations';
 import {
   afterimageColor,
@@ -3172,7 +3173,8 @@ export class TrainingScene extends Phaser.Scene {
         }
         const original = this.pose(i);
         const reaction = hitReaction(f, original);
-        const pose = reaction?.pose ?? original;
+        // A reaction can select a fresh drawing after the original was armoured.
+        const pose = reaction ? armourPose(f, reaction.pose) : original;
         // Authored (HPA-1009): an authored fighter who shows nothing (DELTA's
         // CRASH INTRUDE, off the screen) casts no shadow.
         this.shadows[i].setVisible(
