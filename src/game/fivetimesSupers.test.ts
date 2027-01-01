@@ -549,6 +549,44 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
     },
   );
 
+  it.each([
+    ['a RED WAKE hit', 1, { punch: true }, 15, [221, 18100]],
+    ['a RED WAKE hit', -1, { punch: true }, 15, [221, 18100]],
+    ['FIRE', 1, { kick: true }, 4, [226]],
+    ['FIRE', -1, { kick: true }, 4, [226]],
+  ] as const)(
+    'keeps the actual REBIRTH motion after %s facing %i',
+    (_, dir, first, wait, openings) => {
+      const { match, one, two } = fight(200);
+      one.x = 960;
+      two.x = 960 + dir * 200;
+      run(match, 2);
+      one.hp = 160;
+      const back = dir === 1 ? { left: true } : { right: true };
+      const forward = dir === 1 ? { right: true } : { left: true };
+      const played: unknown[] = [];
+      const step = (input: Input = {}, ticks = 1) => {
+        for (let t = 0; t < ticks; t++) {
+          match.step(input, {});
+          if (played.at(-1) !== playing(one)) played.push(playing(one));
+        }
+      };
+      const motion = (directions: Input[], end: Input) => {
+        for (const direction of directions) step(direction, 3);
+        step(end);
+      };
+      motion([{ crouch: true }, forward], first);
+      step({}, wait);
+      motion([{ crouch: true }, back, { crouch: true }, forward], {
+        punch: true,
+      });
+      step({}, 10);
+      for (const opening of openings) expect(played).toContain(opening);
+      expect(played).toContain(18120);
+      expect(played).not.toContain(18070);
+    },
+  );
+
   it.each([0, 1, 2, 3, 4])(
     'consumes %i copies for five pulses after the casting flash',
     (copies) => {
