@@ -4,7 +4,7 @@
 - **Origin:** [review comment on PR #145](https://github.com/cwchanap/scwu-web/pull/145#discussion_r5069466833)
 - **Checked against main:** `44b768f` (2027-01-02)
 - **Delivery:** one PR
-- **Design review:** [PR #168 review](https://github.com/cwchanap/scwu-web/pull/168#pullrequestreview-6591085371), all four findings folded in
+- **Design review:** [first](https://github.com/cwchanap/scwu-web/pull/168#pullrequestreview-6591085371) and [second](https://github.com/cwchanap/scwu-web/pull/168#pullrequestreview-6591343768) reviews on PR #168, all findings folded in
 - **Implementation plan:** [2027-01-02-scwu-82-arena-fighter-moves.md](../plans/2027-01-02-scwu-82-arena-fighter-moves.md)
 
 ## Problem
@@ -28,7 +28,7 @@ In scope:
 
 - The arena names the moves of the fighter in each human seat, on that seat's current keys, in English, Japanese and Traditional Chinese.
 - A key that does nothing for the fighter is left out.
-- With no battle on screen (title, select screens, loading), the arena names only the shared moves, so nothing from the last match or from Ryuko is announced.
+- With no battle on screen (title, select screens, loading), the arena names only punch and kick, which every fighter has, so nothing from the last match or from Ryuko is announced.
 - Ryuko's and 5-TIMES's sentences stay word for word.
 - An authored fighter cannot be exported with a move on `iori` or `ex` and no name for it.
 
@@ -62,22 +62,22 @@ A control with no name of its own falls back to the plain one: "IORI" on `iori`,
 
 ### Choosing the sentence
 
-| Seat's fighter        | Sentence                                                         |
-| --------------------- | ---------------------------------------------------------------- |
-| Ryuko                 | Today's (`arena.keys`, `arena.keysLast`)                         |
-| 5-TIMES               | Today's (`arena.fivetimes`)                                      |
-| Any other             | New shared sentence, filled with the fighter's moves             |
-| None (no live battle) | The same shared sentence with punch, kick, throw and Hit Up only |
+| Seat's fighter        | Sentence                                             |
+| --------------------- | ---------------------------------------------------- |
+| Ryuko                 | Today's (`arena.keys`, `arena.keysLast`)             |
+| 5-TIMES               | Today's (`arena.fivetimes`)                          |
+| Any other             | New shared sentence, filled with the fighter's moves |
+| None (no live battle) | The same shared sentence with punch and kick only    |
 
-The new sentence covers moving, jumping, crouching, guarding, the list of moves, dashing and motion commands. It does not promise a double jump, air dash, chase or follow-up, which vary by fighter. For DELTA at the default keys:
+The new sentence covers moving, jumping, crouching, guarding, the list of moves, dashing and motion commands. It does not promise a double jump, air dash, chase or follow-up, which vary by fighter, nor supers, which TRAINING lacks. For DELTA at the default keys:
 
-> Training arena. A and D to move, W to jump, S to crouch, hold back to guard, G for Punch, H for Kick, J for Throw, K for Hit Up, F for Crash intrude, E for Lance wall, Left Shift or double-tap left or right to dash. Use motion commands for specials and supers. P to pause.
+> Training arena. A and D to move, W to jump, S to crouch, hold back to guard, G for Punch, H for Kick, J for Throw, K for Hit Up, F for Crash intrude, E for Lance wall, Left Shift or double-tap left or right to dash. Some moves use motion commands. P to pause.
 
 Each dictionary gains three `arena` entries: the sentence, one "key for move" item and the list separator. `bun run check` fails if a language lacks one.
 
 ### Seats and keys
 
-`App.svelte` already passes the live match's seats, and the scene already clears them whenever a screen or a load covers the match. Seat 0 is 1P, and in a joined VS seat 1 is 2P, so no change to `GameStatus` or the scene is needed. When 2P has joined but no match is live (character select, loading), both players get the shared moves on their own keys. The key rules stay: solo play falls back to 2P's key when 1P's is cleared, VS keeps the seats apart, and an unbound key reads as unbound.
+`App.svelte` already passes the live match's seats, and the scene already clears them whenever a screen or a load covers the match. Seat 0 is 1P, and in a joined VS seat 1 is 2P, so no change to `GameStatus` or the scene is needed. When 2P has joined but no match is live (character select, loading), both players get punch and kick on their own keys. The key rules stay: solo play falls back to 2P's key when 1P's is cleared, VS keeps the seats apart, and an unbound key reads as unbound.
 
 ## Trade-offs
 
