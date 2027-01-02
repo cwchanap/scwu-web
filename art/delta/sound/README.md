@@ -89,7 +89,7 @@ Where the ticket and the script disagree the script was followed, and the differ
 - `memory.cut` is new: before, a cut object played the catch's clang, so the rule could not give it its own sound. A cut now plays `shot-cut.wav`; a catch or a move turned aside still plays `catch-clang.wav`.
 - His effects play at the level of the cast's sounds around them: the lance's `volumes` bring each clip to the swishes it replaces ("Timing and mix"), and the mixer plays all his sounds that are not voice at 0.35 (`voiceSounds`, below, makes him a voiced fighter), the swishes he keeps too, so the two keep their relation.
 
-SKY BREAK keeps the attacker suspended through its first five hits. The script plays impact 31 on the thrust and the first and third air passes, and 32 on the lift, second pass and dive. The held fighter alternates their own light and heavy hit sounds. The release plays their knockdown or KO cry.
+SKY BREAK keeps the attacker suspended through its first seven hits. The script plays impact 31 on the thrust, the first and third air passes and both crystal strikes. It plays impact 32 on the lift, second pass and dive. The held fighter alternates their own light and heavy hit sounds. The release plays their knockdown or KO cry.
 
 ## Where each voice clip plays
 
