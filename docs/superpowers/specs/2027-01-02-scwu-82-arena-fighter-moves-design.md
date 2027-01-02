@@ -4,6 +4,7 @@
 - **Origin:** [review comment on PR #145](https://github.com/cwchanap/scwu-web/pull/145#discussion_r5069466833)
 - **Checked against main:** `44b768f` (2027-01-02)
 - **Delivery:** one PR
+- **Design review:** [PR #168 review](https://github.com/cwchanap/scwu-web/pull/168#pullrequestreview-6591085371), all four findings folded in
 - **Implementation plan:** [2027-01-02-scwu-82-arena-fighter-moves.md](../plans/2027-01-02-scwu-82-arena-fighter-moves.md)
 
 ## Problem
@@ -29,6 +30,7 @@ In scope:
 - A key that does nothing for the fighter is left out.
 - With no battle on screen (title, select screens, loading), the arena names only the shared moves, so nothing from the last match or from Ryuko is announced.
 - Ryuko's and 5-TIMES's sentences stay word for word.
+- An authored fighter cannot be exported with a move on `iori` or `ex` and no name for it.
 
 Not in scope:
 
@@ -48,9 +50,15 @@ Not in scope:
 2. What is the move on it called? The fighter's own name (the spec's `labels` for an authored fighter, the moved table for an original), else the control's plain name from the `touch` dictionary.
 3. What does the arena announce for these bindings and seats?
 
-The touch pad and the arena both read it, so a fighter's button has one name in both. A new authored fighter is announced correctly from its spec, with no further edit. `App.svelte` keeps what belongs to the select screens: its button set there and the "Form" label.
+The touch pad and the arena both read it, so a fighter's button has one name in both. It also holds the ordered list of attack buttons, which the touch pad's styling and the arena's move list share. `App.svelte` keeps what belongs to the select screens: its button set there and the "Form" label.
 
 The label cannot stay in `input.ts`. It now needs the fighters' command tables, which need the asset export, and `input.test.ts` runs in the pre-commit suite without one. Moving it also leaves `input.ts` with no dictionary import.
+
+### No silent "IORI" or "EX mode"
+
+A control with no name of its own falls back to the plain one: "IORI" on `iori`, "EX mode" on `ex`. That is right for Ryuko's IORI and for the 13 originals that have an EX mode and no other name for it. No authored fighter has either, so a new one whose spec forgets a label would bring this bug back on both the touch pad and the arena.
+
+`game_settings` in `scripts/authored.py`, the one check of a spec's settings, therefore refuses a spec that binds `iori` or `ex` without a non-empty label for it. All five current specs pass. With that, a new authored fighter is announced correctly from its spec alone.
 
 ### Choosing the sentence
 
@@ -69,7 +77,7 @@ Each dictionary gains three `arena` entries: the sentence, one "key for move" it
 
 ### Seats and keys
 
-`App.svelte` already passes the live match's seats, and the scene already clears them whenever a screen or a load covers the match. Seat 0 is 1P, and in a joined VS seat 1 is 2P, so no change to `GameStatus` or the scene is needed. The key rules stay: solo play falls back to 2P's key when 1P's is cleared, VS keeps the seats apart, and an unbound key reads as unbound.
+`App.svelte` already passes the live match's seats, and the scene already clears them whenever a screen or a load covers the match. Seat 0 is 1P, and in a joined VS seat 1 is 2P, so no change to `GameStatus` or the scene is needed. When 2P has joined but no match is live (character select, loading), both players get the shared moves on their own keys. The key rules stay: solo play falls back to 2P's key when 1P's is cleared, VS keeps the seats apart, and an unbound key reads as unbound.
 
 ## Trade-offs
 

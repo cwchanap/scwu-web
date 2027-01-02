@@ -12,6 +12,7 @@
 
 - [ ] Create `src/game/controlText.ts` with the original fighters' button names and the "does this fighter use this control" rule from `App.svelte`, unchanged.
 - [ ] Make the touch pad read it. Keep the select screens' button set and "Form" label in `App.svelte`.
+- [ ] Export the ordered attack-button list from the new module. Use it for the touch pad's `attack-control` class and for the arena's move list.
 - [ ] Move `arenaControlsLabel` there from `input.ts`, and its tests from `input.test.ts` to `controlText.test.ts`. Keep `controlText.test.ts` out of `vitest.fast.config.ts`, since it needs the export.
 
 ### 2. Announce each seat's own moves
@@ -20,20 +21,35 @@
 - [ ] Choose the sentence by seat as the spec's table says: Ryuko's and 5-TIMES's as they are, the shared one for the rest, and the shared one with only the common moves when there is no live battle.
 - [ ] Leave out controls the fighter does not use.
 
-### 3. Tests
+### 3. Refuse an unnamed move on `iori` or `ex`
+
+- [ ] `scripts/authored.py`, `game_settings`: refuse a spec that has `iori` or `ex` in `game.keys` without a non-empty label in `game.labels`, naming the setting as the other refusals do.
+- [ ] `src/exporter.test.ts`: add a missing and an empty label to the existing `game_settings` refusal checks.
+
+### 4. Tests
 
 - [ ] Unit, `controlText.test.ts`:
   - DELTA's moves on default and remapped keys, in each language.
   - Two different fighters in a joined VS, each on their own keys, including an unbound one.
   - A fighter with no EX (SAIBA) and one with no throw or Hit Up (ZAKU): those keys are not mentioned.
-  - Every fighter but Ryuko and 5-TIMES: the announced moves are exactly the touch pad's attack buttons, and the text never says "IORI" or "EX mode" unless that is the button's name.
-  - No seats: only the shared moves.
+  - DoraEmon and TRAINING, whose punch, kick and throw have names of their own.
+  - Every fighter but Ryuko and 5-TIMES: the announced moves are exactly the attack buttons the fighter uses.
+  - Every fighter but Ryuko: the name on `iori` never comes from the plain `touch.iori` text, and the one on `ex` comes from `touch.ex` only for a fighter in `EX_MODE` (`matchActors.ts`). SAKUYA, SOU and FENG have "Iori" as their own label, so the check is on where the name comes from, not its wording.
+  - No seats, solo and joined (`versus` true, as on character select with 2P in): only the shared moves, each player on their own keys.
   - Ryuko's and 5-TIMES's existing expectations, unchanged once Ryuko is passed as the seat.
-- [ ] Browser, in the existing specs under `e2e/unconfigured/`: the three flows under "Acceptance" below. Extend `two-forms.spec.ts` and `local-versus.spec.ts` where they already play the flow. Read the page's accessible name and game status, with no new scene hooks.
+- [ ] Browser, in the specs under `e2e/unconfigured/` that already boot each setup. Read the page's accessible name and game status, with no new scene hooks.
 
-### 4. Docs
+| Spec                                                   | Adds                                                                                      |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `delta.spec.ts`, from `bootDelta`                      | DELTA's default name, the remap, both other languages, and the return to character select |
+| `delta.spec.ts`, a `hasTouch` test                     | DELTA's touch buttons read Crash intrude and Lance wall                                   |
+| `two-forms.spec.ts`, the 5-TIMES to Ryuko's Story test | One check at the character select between them                                            |
+| `local-versus.spec.ts`, the two-pad test               | Two different fighters, and each player's part of the name                                |
+
+### 5. Docs
 
 - [ ] `AGENTS.md`: add `controlText.ts` to the `src/game/` list, and say there that a fighter's button labels are also what the arena announces.
+- [ ] `art/shuwa/README.md`, "The game's spec": a move on `iori` or `ex` needs its entry in `labels`.
 - [ ] `README.md`, `docs/gameplay.md` and `docs/evidence.md` need no change: no rule or visible control changes.
 
 ## Acceptance (automated, through Playwright or a browser MCP)
@@ -41,9 +57,9 @@
 Desktop Chromium is enough; nothing here is platform-specific.
 
 - [ ] **DELTA in VS.** Start VS with DELTA. The arena's accessible name contains "F for Crash intrude" and "E for Lance wall", and neither "IORI" nor "EX mode". Remap both keys in Menu → Controls, return to the match, and the name has the new keys and no longer has the old ones.
-- [ ] **Two players.** Join a local VS with different fighters, one of them DELTA. Each player's part names their own fighter's moves on their own keys.
-- [ ] **No stale moves.** In one session, go from a DELTA match to character select, then to Ryuko's Story. The select screen announces neither DELTA's moves nor IORI, and the Story battle announces "F for IORI" with none of DELTA's moves.
+- [ ] **Two players.** In the two-pad test, Pad 2 still moves right to ZOMA and Pad 1 moves on to KIKI, with the independent-cursor checks kept. Player 1's part names Tatumaki on 1P's key and no EX move; Player 2's names Dragon 2 and G Beam on 2P's keys.
+- [ ] **No stale moves.** Returning from a DELTA match to character select drops his moves. In the 5-TIMES test, the character select announces neither 5-TIMES's moves nor IORI, and Ryuko's Story battle then announces "F for IORI".
 - [ ] **5-TIMES kept.** The existing RED WAKE and CATCH UP check passes unchanged.
 - [ ] **Languages.** With DELTA in a match, switch to 日本語 and 繁體中文. The name changes language and still has Crash intrude and Lance wall on the right keys.
-- [ ] **Visual parity.** The ticket has no mock-up because nothing visible changes. Capture a paused DELTA battle on the base commit and on the PR, with the same `?seed=`, at a desktop size and at a touch size where the buttons show. The button labels are identical and the screenshots show no difference in the controls. Attach both pairs to the PR.
+- [ ] **Visible controls unchanged.** There is no mock-up because nothing visible changes. At a touch size, a DELTA match shows the same buttons as today, with Crash intrude and Lance wall on F and E. The `hasTouch` test checks this in CI and saves one screenshot, which the agent inspects for missing or unstyled buttons. This replaces the ticket's before-and-after comparison, as the review asked.
 - [ ] **Full run.** `bun run validate` and `bun run e2e` pass on the final commit.
