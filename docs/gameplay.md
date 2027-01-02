@@ -224,7 +224,7 @@ LUNGE, REAP, ROUND, PASS and CRASH INTRUDE cancel a basic attack as soon as it h
 
 **Voice and sounds** (HPA-1011). DELTA has [17 voice clips and 16 effects](../art/delta/sound/README.md). He speaks during his VS portrait or CPU entrance. Light hits, heavy hits and knockdowns have distinct reactions. His KO cry takes priority over simultaneous attacks. ECHO repeats the lance sounds without repeating his voice.
 
-Every SKY BREAK strike has its own impact. While the attacker is held, the first five impacts alternate their light and heavy reactions where available. The dive plays their knockdown cry. VOLTEKKA, ECHO and SKY BREAK show the one-stock flash and play its sound immediately, without pausing either fighter.
+Every SKY BREAK strike has its own impact. The first seven hits alternate the held attacker’s light and heavy reactions where available. The dive releases them and plays their knockdown or KO cry. VOLTEKKA, ECHO and SKY BREAK show the one-stock flash and play its sound immediately, without pausing either fighter.
 
 Each hit box spans his body to the tip of the lance or boot, so THRUST reaches about 293 arena pixels from a standing RYUKO, OTHER TIP about 338, OVERHEAD SLAM about 308 and the kicks about 195 to 215.
 
