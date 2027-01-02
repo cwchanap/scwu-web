@@ -18,7 +18,8 @@ scripts control when the music starts and stops. `scripts/authored_stages.py` ex
 Keep future themes free of electronic music. Petal Line uses the pace of Sakura Night with an acoustic ensemble and no jazz.
 
 The themes were generated with ElevenLabs Music v2, trimmed to whole bars and crossfaded for looping.
-DVC tracks each background PNG and stereo MP3 (48 kHz, 160 kbps, about −13.5 LUFS) separately.
+They are peak-limited to about −10.9 LUFS with true peaks below full scale, close to the original loops'
+−10.5 LUFS average. DVC tracks each background PNG and stereo MP3 (48 kHz, 160 kbps) separately.
 Run `bun run assets:pull` to fetch both files for every stage.
 The exporter publishes them as `sounds/<key>.mp3` for on-demand loading.
 
